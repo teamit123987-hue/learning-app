@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --canvas: #f8f5ee;
+  --surface: #ffffff;
+  --surface-soft: #fcfaf6;
+  --navy: #132645;
+  --navy-light: #1e3a68;
+  --teal: #1a5e56;
+  --teal-bright: #0d7377;
+  --gold: #b8862b;
+  --gold-soft: #fef7e6;
+  --coral: #8f1d21;
+  --ink: #1c2434;
+  --muted: #5b6475;
+  --border: #e2dacb;
+}
+
+html.dark {
+  --canvas: #0f172a;
+  --surface: #1e293b;
+  --surface-soft: #172033;
+  --navy: #e2e8f0;
+  --navy-light: #334155;
+  --teal: #2dd4bf;
+  --teal-bright: #14b8a6;
+  --gold: #f59e0b;
+  --gold-soft: #292014;
+  --coral: #f87171;
+  --ink: #f1f5f9;
+  --muted: #94a3b8;
+  --border: #334155;
+}
+
+html,
+body {
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.font-serif-display {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+.card-elevated {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px -12px rgba(19, 38, 69, 0.12);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

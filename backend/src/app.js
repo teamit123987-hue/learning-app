@@ -1,0 +1,24 @@
+import express from 'express';
+import cors from 'cors';
+import apiRoutes from './routes/apiRoutes.js';
+
+const app = express();
+
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : true,
+    credentials: true
+  })
+);
+app.use(express.json({ limit: '1mb' }));
+
+app.use('/api', apiRoutes);
+
+app.get('/', (_req, res) => {
+  res.json({
+    name: 'Cambridge Pioneers Academy API',
+    docs: '/api/health'
+  });
+});
+
+export default app;
