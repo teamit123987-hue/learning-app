@@ -16,7 +16,7 @@ app.use('/api', apiRoutes);
 
 app.get('/', (_req, res) => {
   res.json({
-    name: 'Cambridge Pioneers Academy API',
+    name: 'International Pioneers School (IPS) Learning API',
     docs: '/api/health'
   });
 });

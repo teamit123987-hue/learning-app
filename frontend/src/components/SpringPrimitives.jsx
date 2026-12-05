@@ -98,6 +98,42 @@ export function SpringCard({ children, className = '', onClick, hoverLift = true
   );
 }
 
+export function SpringTiltCard({ children, className = '', onClick, delay = 0 }) {
+  const [{ xys }, api] = useSpring(() => ({
+    xys: [0, 0, 1],
+    config: { mass: 1.5, tension: 320, friction: 24 }
+  }));
+
+  const mount = useSpring({
+    from: { opacity: 0, y: 20 },
+    to: { opacity: 1, y: 0 },
+    delay,
+    config: config.gentle
+  });
+
+  const handleMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    api.start({ xys: [-y * 8, x * 8, 1.018] });
+  };
+
+  return (
+    <animated.div
+      onClick={onClick}
+      onMouseMove={handleMove}
+      onMouseLeave={() => api.start({ xys: [0, 0, 1] })}
+      style={{
+        ...mount,
+        transform: xys.to((rx, ry, s) => `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${s})`)
+      }}
+      className={className}
+    >
+      {children}
+    </animated.div>
+  );
+}
+
 export function SpringModal({ isOpen, onClose, children, maxWidth = 'max-w-lg' }) {
   const transitions = useTransition(isOpen, {
     from: { opacity: 0, scale: 0.9, y: 24 },

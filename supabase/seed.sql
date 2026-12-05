@@ -3,7 +3,7 @@ INSERT INTO public.student_profiles (
   id, display_name, school_name, active_grade, total_stars, streak_days, active_outfit, theme_mode, arabic_hints, audio_enabled
 )
 VALUES (
-  'demo-scholar', 'Young Scholar', 'Cambridge Pioneers Academy', 4, 8, 5, 'classic_kuma', 'light', true, true
+  'demo-scholar', 'Young Scholar', 'International Pioneers School', 4, 8, 5, 'classic_kuma', 'light', true, true
 )
 ON CONFLICT (id) DO NOTHING;
 

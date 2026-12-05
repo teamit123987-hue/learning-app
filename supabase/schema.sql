@@ -8,7 +8,7 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 CREATE TABLE IF NOT EXISTS public.student_profiles (
   id TEXT PRIMARY KEY DEFAULT 'demo-scholar',
   display_name TEXT NOT NULL DEFAULT 'Young Scholar',
-  school_name TEXT NOT NULL DEFAULT 'Cambridge Pioneers Academy',
+  school_name TEXT NOT NULL DEFAULT 'International Pioneers School',
   active_grade INTEGER NOT NULL DEFAULT 4 CHECK (active_grade BETWEEN 1 AND 9),
   total_stars INTEGER NOT NULL DEFAULT 8 CHECK (total_stars >= 0),
   streak_days INTEGER NOT NULL DEFAULT 5 CHECK (streak_days >= 0),

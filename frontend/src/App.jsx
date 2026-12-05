@@ -32,6 +32,7 @@ import {
   SpringProgressBar
 } from './components/SpringPrimitives';
 import { SelectClassModal } from './components/SelectClassModal';
+import { SalemMascot } from './components/SceneArtwork';
 import { LandingHome } from './components/LandingHome';
 import { VideoCoursesTab } from './components/VideoCoursesTab';
 import { PracticeTab } from './components/PracticeTab';
@@ -215,15 +216,17 @@ export default function App() {
               onClick={() => setInWorkspace(false)}
               className="flex items-center gap-2.5 text-left min-w-0"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#132645] text-xl text-amber-300 shadow-sm">
-                🏫
-              </div>
+              <img
+                src="/images/ips-logo.png"
+                alt="International Pioneers School Crest"
+                className="h-11 w-11 shrink-0 rounded-full bg-white p-0.5 object-contain shadow-sm border border-amber-400/50"
+              />
               <div className="min-w-0">
                 <p className="font-serif-display text-sm sm:text-base font-extrabold truncate">
-                  {inWorkspace ? `Grade ${activeGrade} • ${curriculum?.band || 'Cambridge'}` : 'Cambridge Pioneers Academy'}
+                  {inWorkspace ? `Grade ${activeGrade} • ${curriculum?.band || 'IPS Cambridge'}` : 'International Pioneers School'}
                 </p>
                 <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#8f1d21] dark:text-amber-300 truncate">
-                  CAMBRIDGE PORTAL • GRADES 1 – 9
+                  IPS CAMBRIDGE PORTAL • GRADES 1 – 9
                 </p>
               </div>
             </button>
@@ -372,11 +375,18 @@ export default function App() {
           {/* Left Navigation Sidebar (Desktop) */}
           <aside className="hidden lg:flex w-64 shrink-0 flex-col gap-4 rounded-3xl card-elevated p-4 self-start sticky top-20">
             <div className="flex items-center gap-3 pb-2 border-b border-[var(--border)]">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#132645] text-lg text-white">
-                {OUTFIT_EMOJI[profile.active_outfit] || '🧢'}
+              <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-[var(--border)]">
+                <img
+                  src="/images/ips-logo.png"
+                  alt="IPS Crest"
+                  className="h-full w-full object-contain"
+                />
+                <span className="absolute -bottom-1 -right-1 text-xs" title="Equipped Outfit">
+                  {OUTFIT_EMOJI[profile.active_outfit] || '🧢'}
+                </span>
               </div>
               <div>
-                <p className="font-serif-display text-sm font-bold">Cambridge Academy</p>
+                <p className="font-serif-display text-sm font-bold leading-tight">International Pioneers School</p>
                 <p className="text-[11px] font-bold text-[#8f1d21] dark:text-amber-300">
                   Grade {activeGrade} • {curriculum?.cefr}
                 </p>
@@ -428,6 +438,41 @@ export default function App() {
             >
               Switch Grade (1–9)
             </SpringButton>
+
+            {/* Study Helpers section matching learning-app-tau-seven */}
+            <div className="border-t border-[var(--border)] pt-3 space-y-1.5">
+              <p className="px-2 text-[10px] font-extrabold uppercase tracking-widest text-[var(--muted)]">
+                STUDY HELPERS
+              </p>
+              <button
+                type="button"
+                onClick={() => togglePref('arabic_hints', !arabicHints)}
+                className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-bold hover:bg-[var(--surface-soft)]"
+              >
+                <span>عربي Hints</span>
+                <span className={arabicHints ? 'text-[#0d7377] dark:text-teal-300' : 'text-[var(--muted)]'}>
+                  {arabicHints ? 'ON' : 'OFF'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => togglePref('audio_enabled', !audioEnabled)}
+                className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-bold hover:bg-[var(--surface-soft)]"
+              >
+                <span>Voice Audio</span>
+                <span className={audioEnabled ? 'text-[#0d7377] dark:text-teal-300' : 'text-[var(--muted)]'}>
+                  {audioEnabled ? 'ON' : 'OFF'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => togglePref('theme_mode', darkTheme ? 'light' : 'dark')}
+                className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-xs font-bold hover:bg-[var(--surface-soft)]"
+              >
+                <span>Theme Mode</span>
+                <span className="text-[#132645] dark:text-amber-300">{darkTheme ? 'DARK' : 'LIGHT'}</span>
+              </button>
+            </div>
           </aside>
 
           {/* Main Workspace Area */}
@@ -458,9 +503,7 @@ export default function App() {
             {/* Mascot Guide Banner */}
             <div className="flex items-center justify-between gap-3 rounded-2xl card-elevated px-4 py-3 border-l-4 border-l-[#132645]">
               <div className="flex items-center gap-3 min-w-0">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 dark:bg-amber-900/40 text-xl">
-                  {OUTFIT_EMOJI[profile.active_outfit] || '🧢'}
-                </span>
+                <SalemMascot outfit={profile.active_outfit} size={44} />
                 <p className="text-xs sm:text-sm font-bold truncate">{activeTabMeta.guide}</p>
               </div>
               <SpringButton

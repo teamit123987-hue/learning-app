@@ -18,7 +18,7 @@ function createDefaultStore() {
       [DEFAULT_STUDENT_ID]: {
         id: DEFAULT_STUDENT_ID,
         display_name: 'Young Scholar',
-        school_name: 'Cambridge Pioneers Academy',
+        school_name: 'International Pioneers School',
         active_grade: 4,
         total_stars: 8,
         streak_days: 5,

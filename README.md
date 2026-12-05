@@ -1,4 +1,4 @@
-# Cambridge Pioneers Learning App (Grades 1–9)
+# International Pioneers School (IPS) — Cambridge Learning App (Grades 1–9)
 
 A kid-friendly, Cambridge Primary & Lower Secondary (Grades 1–9) interactive learning portal combining a clean school-portal UI with IXL-style Video Tutorials, SmartScore Mastery Practice, Physics Mini-Games, Visual Manipulatives, Cambridge Science & English Studios, and Analytics & Awards.
 
