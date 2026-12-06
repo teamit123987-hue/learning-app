@@ -23,14 +23,15 @@ const SILENT_WAV_DATA_URI =
 function buildWavBlobUrl(freqs, dur = 0.16, step = 0.07, wave = 'sine', vol = 0.25) {
   if (typeof window === 'undefined' || typeof Blob === 'undefined') return null;
   const sampleRate = 22050;
-  const totalSec = Math.max(0.15, (freqs.length - 1) * step + dur + 0.06);
+  const leadPad = Math.floor(sampleRate * 0.045);
+  const totalSec = Math.max(0.18, 0.05 + (freqs.length - 1) * step + dur + 0.06);
   const numSamples = Math.floor(sampleRate * totalSec);
   const samples = new Float32Array(numSamples);
 
   freqs.forEach((freq, idx) => {
     const startSec = idx * step;
-    const i0 = Math.floor(startSec * sampleRate);
-    const i1 = Math.min(numSamples, Math.floor((startSec + dur) * sampleRate));
+    const i0 = leadPad + Math.floor(startSec * sampleRate);
+    const i1 = Math.min(numSamples, leadPad + Math.floor((startSec + dur) * sampleRate));
     const fadeInSamples = Math.max(1, Math.floor(0.01 * sampleRate));
     const fadeOutSamples = Math.max(1, Math.floor(0.045 * sampleRate));
 
@@ -379,12 +380,16 @@ export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}
     // Continue to next engine
   }
 
-  // 2. If paid Cloud TTS is explicitly configured, OR inside Median/Android WebView / stub speechSynthesis with 0 voices:
-  // stream 100% free WAV/MP3 speech directly from /api/tts into HTML5 <audio>!
+  // 2. If a human neural TTS provider is configured on server, OR inside Median/Android WebView / 0 voices:
+  // stream WAV/MP3 speech directly from /api/tts into HTML5 <audio>!
   const voices = loadVoices();
-  const useServerDirectly =
+  const hasHumanNeuralOnServer =
+    cloudTtsProvider === 'gemini' ||
+    cloudTtsProvider === 'elevenlabs' ||
     cloudTtsProvider === 'openai' ||
-    cloudTtsProvider === 'google' ||
+    cloudTtsProvider === 'google';
+  const useServerDirectly =
+    hasHumanNeuralOnServer ||
     isMedianWebView() ||
     !('speechSynthesis' in window) ||
     voices.length === 0;

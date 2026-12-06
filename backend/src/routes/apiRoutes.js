@@ -1,6 +1,10 @@
 import express from 'express';
 import { isSupabaseConfigured } from '../config/supabase.js';
-import { synthesizeFreeSpeechWav } from '../services/ttsService.js';
+import {
+  synthesizeFreeSpeechWav,
+  synthesizeGeminiFreeTtsWav,
+  synthesizeElevenLabsMp3
+} from '../services/ttsService.js';
 import {
   coerceGrade,
   getGradesOverview,
@@ -461,12 +465,50 @@ router.delete(
   })
 );
 
+function sendAudioWithRange(req, res, buffer, contentType) {
+  const total = buffer.length;
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+
+  const rangeHeader = req.headers.range;
+  if (rangeHeader) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(String(rangeHeader).trim());
+    if (match) {
+      const start = match[1] ? Number(match[1]) : 0;
+      const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
+      if (start < total && end >= start) {
+        const chunk = buffer.subarray(start, end + 1);
+        res.status(206);
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+        res.setHeader('Content-Length', String(chunk.length));
+        return res.send(chunk);
+      }
+    }
+  }
+
+  res.setHeader('Content-Length', String(total));
+  return res.send(buffer);
+}
+
 router.get('/tts/status', (req, res) => {
+  const hasGemini = Boolean(process.env.GEMINI_API_KEY);
+  const hasEleven = Boolean(process.env.ELEVENLABS_API_KEY);
   const hasOpenAI = Boolean(process.env.OPENAI_API_KEY);
   const hasGoogle = Boolean(process.env.GOOGLE_TTS_API_KEY);
+  const provider = hasGemini
+    ? 'gemini'
+    : hasEleven
+    ? 'elevenlabs'
+    : hasOpenAI
+    ? 'openai'
+    : hasGoogle
+    ? 'google'
+    : 'free-local-tts';
   res.json({
     available: true,
-    provider: hasOpenAI ? 'openai' : hasGoogle ? 'google' : 'free-local-tts'
+    provider,
+    humanNeural: provider !== 'free-local-tts'
   });
 });
 
@@ -480,6 +522,27 @@ router.get(
       return res.status(400).json({ error: 'text query parameter is required' });
     }
 
+    // 1. Free Google AI Studio Gemini TTS (if GEMINI_API_KEY configured - zero credit card)
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        const out = await synthesizeGeminiFreeTtsWav(text, { apiKey: process.env.GEMINI_API_KEY, lang });
+        return sendAudioWithRange(req, res, out.buffer, out.contentType);
+      } catch {
+        // Fall through cleanly
+      }
+    }
+
+    // 2. Free ElevenLabs Multilingual TTS (if ELEVENLABS_API_KEY configured)
+    if (process.env.ELEVENLABS_API_KEY) {
+      try {
+        const out = await synthesizeElevenLabsMp3(text, { apiKey: process.env.ELEVENLABS_API_KEY });
+        return sendAudioWithRange(req, res, out.buffer, out.contentType);
+      } catch {
+        // Fall through cleanly
+      }
+    }
+
+    // 3. Optional OpenAI / Google Cloud TTS
     if (process.env.OPENAI_API_KEY) {
       const apiRes = await fetch('https://api.openai.com/v1/audio/speech', {
         method: 'POST',
@@ -495,10 +558,7 @@ router.get(
         })
       });
       if (apiRes.ok) {
-        const buf = Buffer.from(await apiRes.arrayBuffer());
-        res.setHeader('Content-Type', 'audio/mpeg');
-        res.setHeader('Cache-Control', 'public, max-age=86400');
-        return res.send(buf);
+        return sendAudioWithRange(req, res, Buffer.from(await apiRes.arrayBuffer()), 'audio/mpeg');
       }
     }
 
@@ -521,19 +581,13 @@ router.get(
       );
       if (apiRes.ok) {
         const data = await apiRes.json();
-        const buf = Buffer.from(data.audioContent || '', 'base64');
-        res.setHeader('Content-Type', 'audio/mpeg');
-        res.setHeader('Cache-Control', 'public, max-age=86400');
-        return res.send(buf);
+        return sendAudioWithRange(req, res, Buffer.from(data.audioContent || '', 'base64'), 'audio/mpeg');
       }
     }
 
-    // 100% free zero-key fallback: open-source WebAssembly eSpeak-NG synthesis (WAV over HTTP)
+    // 4. Built-in free WebAssembly eSpeak-NG WAV with DSP warm clarity filter & byte-range support
     const wavBuf = await synthesizeFreeSpeechWav(text, { lang, rate });
-    res.setHeader('Content-Type', 'audio/wav');
-    res.setHeader('Content-Length', String(wavBuf.length));
-    res.setHeader('Cache-Control', 'public, max-age=86400');
-    return res.send(wavBuf);
+    return sendAudioWithRange(req, res, wavBuf, 'audio/wav');
   })
 );
 
