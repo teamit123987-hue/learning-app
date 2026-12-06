@@ -9,6 +9,7 @@
     "migrate": "node src/scripts/migrateSupabase.js"
   },
   "dependencies": {
+    "@echogarden/espeak-ng-emscripten": "^0.3.5",
     "@supabase/supabase-js": "^2.49.1",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

@@ -11,7 +11,8 @@ let activeUtterance = null;
 let pendingSpeakTimer = null;
 let chromeResumeTimer = null;
 let cachedVoices = [];
-let cloudTtsAvailable = null;
+let cloudTtsAvailable = true;
+let cloudTtsProvider = 'free-local-tts';
 let cloudTtsChecked = false;
 const cachedWavUrls = {};
 
@@ -141,12 +142,11 @@ async function checkCloudTtsStatus() {
     const res = await fetch(`${API_BASE}/tts/status`);
     if (res.ok) {
       const data = await res.json();
-      cloudTtsAvailable = Boolean(data?.available);
-    } else {
-      cloudTtsAvailable = false;
+      cloudTtsAvailable = data?.available !== false;
+      cloudTtsProvider = data?.provider || 'free-local-tts';
     }
   } catch {
-    cloudTtsAvailable = false;
+    cloudTtsAvailable = true;
   }
   return cloudTtsAvailable;
 }
@@ -307,6 +307,42 @@ export function playChime(type = 'success', enabled = true) {
   playChimeViaWebAudio(type);
 }
 
+function playViaServerTts(cleanText, resolvedLang, rate, onEnd) {
+  try {
+    const vAudio = getSharedVoiceAudio();
+    if (!vAudio) {
+      playChime('step', true);
+      if (onEnd) onEnd();
+      return false;
+    }
+    vAudio.pause();
+    const safeRate = Math.max(0.65, Math.min(1.5, Number(rate) || 1.0));
+    vAudio.src = `${API_BASE}/tts?text=${encodeURIComponent(cleanText)}&lang=${encodeURIComponent(
+      resolvedLang
+    )}&rate=${encodeURIComponent(safeRate)}`;
+    vAudio.volume = 1.0;
+    vAudio.onended = () => {
+      if (onEnd) onEnd();
+    };
+    vAudio.onerror = () => {
+      playChime('step', true);
+      if (onEnd) onEnd();
+    };
+    const p = vAudio.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch(() => {
+        playChime('step', true);
+        if (onEnd) onEnd();
+      });
+    }
+    return true;
+  } catch {
+    playChime('step', true);
+    if (onEnd) onEnd();
+    return false;
+  }
+}
+
 export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}) {
   unlockAudio();
 
@@ -331,7 +367,7 @@ export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}
   const hasArabic = /[\u0600-\u06FF]/.test(cleanText);
   const resolvedLang = lang || (hasArabic ? 'ar-SA' : 'en-GB');
 
-  // 1. Median.co / GoNative native TTS bridge if present in APK/IPA
+  // 1. Median.co / GoNative native TTS bridge if explicitly enabled
   try {
     const medianTts = window.median?.tts || window.gonative?.tts;
     if (medianTts && typeof medianTts.speak === 'function') {
@@ -343,104 +379,114 @@ export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}
     // Continue to next engine
   }
 
-  // 2. Cloud MP3 TTS via /api/tts when configured (works inside all WebViews including Median.co)
-  if (cloudTtsAvailable) {
-    try {
-      const vAudio = getSharedVoiceAudio();
-      if (vAudio) {
-        vAudio.pause();
-        vAudio.src = `${API_BASE}/tts?text=${encodeURIComponent(cleanText)}&lang=${encodeURIComponent(resolvedLang)}`;
-        vAudio.playbackRate = Math.max(0.65, Math.min(1.5, Number(rate) || 1.0));
-        vAudio.volume = 1.0;
-        vAudio.onended = () => {
-          if (onEnd) onEnd();
-        };
-        vAudio.onerror = () => {
-          playChime('step', true);
-          if (onEnd) onEnd();
-        };
-        vAudio.play().catch(() => {
-          playChime('step', true);
-          if (onEnd) onEnd();
-        });
-        return;
-      }
-    } catch {
-      // Continue to browser SpeechSynthesis
+  // 2. If paid Cloud TTS is explicitly configured, OR inside Median/Android WebView / stub speechSynthesis with 0 voices:
+  // stream 100% free WAV/MP3 speech directly from /api/tts into HTML5 <audio>!
+  const voices = loadVoices();
+  const useServerDirectly =
+    cloudTtsProvider === 'openai' ||
+    cloudTtsProvider === 'google' ||
+    isMedianWebView() ||
+    !('speechSynthesis' in window) ||
+    voices.length === 0;
+
+  if (useServerDirectly) {
+    if (sharedVoiceAudioEl) {
+      try {
+        sharedVoiceAudioEl.pause();
+      } catch {}
     }
+    playViaServerTts(cleanText, resolvedLang, rate, onEnd);
+    return;
   }
 
-  // 3. Browser Web Speech API (Desktop / Mobile Chrome & Safari)
-  if ('speechSynthesis' in window) {
-    try {
-      clearTimers();
-      const synth = window.speechSynthesis;
-      const voices = loadVoices();
+  // 3. Browser Web Speech API (Desktop / Mobile Safari & Chrome) with automatic /api/tts failover
+  try {
+    clearTimers();
+    const synth = window.speechSynthesis;
 
-      // In Android WebView where speechSynthesis exists as a stub with 0 voices, play audible step cue
-      if (isMedianWebView() && voices.length === 0) {
-        playChime('step', true);
-        if (onEnd) onEnd();
-        return;
-      }
+    const startSpeech = () => {
+      try {
+        synth.resume();
+        const utter = new SpeechSynthesisUtterance(cleanText);
+        utter.lang = resolvedLang;
+        utter.rate = Math.max(0.5, Math.min(2.0, Number(rate) || 1.0));
+        utter.pitch = 1.04;
+        utter.volume = 1.0;
 
-      const startSpeech = () => {
-        try {
-          synth.resume();
-          const utter = new SpeechSynthesisUtterance(cleanText);
-          utter.lang = resolvedLang;
-          utter.rate = Math.max(0.5, Math.min(2.0, Number(rate) || 1.0));
-          utter.pitch = 1.04;
-          utter.volume = 1.0;
+        const chosenVoice = pickBestVoice(resolvedLang);
+        if (chosenVoice) utter.voice = chosenVoice;
 
-          const chosenVoice = pickBestVoice(resolvedLang);
-          if (chosenVoice) utter.voice = chosenVoice;
+        activeUtterance = utter;
+        let didStart = false;
+        let settled = false;
 
-          activeUtterance = utter;
+        const watchdog = setTimeout(() => {
+          if (!didStart && !settled && activeUtterance === utter) {
+            settled = true;
+            try {
+              synth.cancel();
+            } catch {}
+            playViaServerTts(cleanText, resolvedLang, rate, onEnd);
+          }
+        }, 650);
 
-          const finish = () => {
-            if (chromeResumeTimer) {
-              clearInterval(chromeResumeTimer);
-              chromeResumeTimer = null;
-            }
-            if (activeUtterance === utter) activeUtterance = null;
+        const finish = () => {
+          clearTimeout(watchdog);
+          if (chromeResumeTimer) {
+            clearInterval(chromeResumeTimer);
+            chromeResumeTimer = null;
+          }
+          if (activeUtterance === utter) activeUtterance = null;
+          if (!settled) {
+            settled = true;
             if (onEnd) onEnd();
-          };
+          }
+        };
 
-          utter.onend = finish;
-          utter.onerror = finish;
+        utter.onstart = () => {
+          didStart = true;
+          clearTimeout(watchdog);
+        };
+        utter.onend = finish;
+        utter.onerror = () => {
+          clearTimeout(watchdog);
+          if (chromeResumeTimer) {
+            clearInterval(chromeResumeTimer);
+            chromeResumeTimer = null;
+          }
+          if (!didStart && !settled) {
+            settled = true;
+            playViaServerTts(cleanText, resolvedLang, rate, onEnd);
+          } else {
+            finish();
+          }
+        };
 
-          chromeResumeTimer = setInterval(() => {
-            if (!synth.speaking) {
-              clearInterval(chromeResumeTimer);
-              chromeResumeTimer = null;
-              return;
-            }
-            if (synth.paused) synth.resume();
-          }, 3500);
+        chromeResumeTimer = setInterval(() => {
+          if (!synth.speaking) {
+            clearInterval(chromeResumeTimer);
+            chromeResumeTimer = null;
+            return;
+          }
+          if (synth.paused) synth.resume();
+        }, 3500);
 
-          synth.speak(utter);
-        } catch {
-          playChime('step', true);
-          if (onEnd) onEnd();
-        }
-      };
-
-      if (synth.speaking || synth.pending) {
-        synth.cancel();
-        pendingSpeakTimer = setTimeout(startSpeech, 55);
-      } else {
-        startSpeech();
+        synth.speak(utter);
+      } catch {
+        playViaServerTts(cleanText, resolvedLang, rate, onEnd);
       }
-      return;
-    } catch {
-      // Fallback chime below
-    }
-  }
+    };
 
-  // 4. Final fallback for silent WebViews: clear HTML5 <audio> WAV cue so taps are never dead-silent
-  playChime('step', true);
-  if (onEnd) onEnd();
+    if (synth.speaking || synth.pending) {
+      synth.cancel();
+      pendingSpeakTimer = setTimeout(startSpeech, 55);
+    } else {
+      startSpeech();
+    }
+    return;
+  } catch {
+    playViaServerTts(cleanText, resolvedLang, rate, onEnd);
+  }
 }
 
 export function stopSpeaking() {
