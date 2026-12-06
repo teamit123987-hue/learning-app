@@ -1,4 +1,4 @@
-export function speakText(text, { rate = 1.0, enabled = true, onEnd } = {}) {
+export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}) {
   if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
     if (onEnd) onEnd();
     return;
@@ -10,8 +10,9 @@ export function speakText(text, { rate = 1.0, enabled = true, onEnd } = {}) {
       .replace(/−/g, ' minus ')
       .replace(/×/g, ' times ')
       .replace(/÷/g, ' divided by ');
+    const hasArabic = /[\u0600-\u06FF]/.test(cleanText);
     const utter = new SpeechSynthesisUtterance(cleanText);
-    utter.lang = 'en-GB';
+    utter.lang = lang || (hasArabic ? 'ar-SA' : 'en-GB');
     utter.rate = rate;
     utter.pitch = 1.05;
     if (onEnd) utter.onend = onEnd;

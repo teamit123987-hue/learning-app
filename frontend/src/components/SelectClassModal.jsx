@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { X, ArrowRight, ChevronDown } from 'lucide-react';
 import { SpringModal, SpringButton } from './SpringPrimitives';
-import { coerceGrade, gradeShort } from '../lib/api';
+import { coerceGrade } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 
 export function SelectClassModal({ isOpen, onClose, gradesOverview, currentGrade, onSelectGrade }) {
+  const { isAr, t, tGrade, tShortGrade } = useI18n();
   const [selected, setSelected] = useState(coerceGrade(currentGrade, 4));
 
   useEffect(() => {
@@ -20,7 +22,7 @@ export function SelectClassModal({ isOpen, onClose, gradesOverview, currentGrade
       <div className="bg-[var(--surface)] text-[var(--ink)]">
         {/* Crisp Deep Teal Header matching uploaded Select Class UI screenshot */}
         <div className="flex items-center justify-between bg-[#0d7377] px-6 py-4 text-white">
-          <h2 className="text-lg font-extrabold tracking-tight">Select Class</h2>
+          <h2 className="text-lg font-extrabold tracking-tight">{t('selectClassModalTitle')}</h2>
           <button
             type="button"
             onClick={onClose}
@@ -34,7 +36,7 @@ export function SelectClassModal({ isOpen, onClose, gradesOverview, currentGrade
         {/* Clean Body */}
         <div className="p-5 sm:p-6">
           <label htmlFor="cambridge-class-select" className="mb-2 block text-sm font-bold text-[var(--ink)]">
-            Class (Cambridge KG 1 – Grade 9)
+            {t('classDropdownLabel')}
           </label>
           <div className="relative">
             <select
@@ -42,21 +44,21 @@ export function SelectClassModal({ isOpen, onClose, gradesOverview, currentGrade
               name="cambridgeClass"
               value={selected}
               onChange={(e) => setSelected(coerceGrade(e.target.value, 4))}
-              className="w-full appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 pr-10 text-sm font-semibold text-[var(--ink)] outline-none focus:border-[#0d7377] focus:ring-2 focus:ring-[#0d7377]/20"
+              className="w-full appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 pe-10 text-sm font-semibold text-[var(--ink)] outline-none focus:border-[#0d7377] focus:ring-2 focus:ring-[#0d7377]/20"
             >
               {(gradesOverview || []).map((g) => (
                 <option key={g.grade} value={g.grade}>
-                  {g.label} — {g.band} ({g.cefr})
+                  {tGrade(g.grade)} — {g.band} ({g.cefr})
                 </option>
               ))}
             </select>
-            <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
+            <ChevronDown className={`pointer-events-none absolute ${isAr ? 'left-3.5' : 'right-3.5'} top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]`} />
           </div>
 
           {/* Kid-friendly 1-tap Class Badges (KG1 - G9) */}
           <div className="mt-4">
             <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-              Or tap a class badge:
+              {t('tapClassBadge')}
             </p>
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {(gradesOverview || []).map((g) => {
@@ -73,7 +75,7 @@ export function SelectClassModal({ isOpen, onClose, gradesOverview, currentGrade
                     }`}
                   >
                     <span>{g.emoji}</span>
-                    <span>{g.shortLabel || gradeShort(g.grade)}</span>
+                    <span>{tShortGrade(g.grade)}</span>
                   </button>
                 );
               })}
@@ -86,14 +88,14 @@ export function SelectClassModal({ isOpen, onClose, gradesOverview, currentGrade
               onClick={onClose}
               className="rounded-full border border-[var(--border)] bg-white dark:bg-slate-800 px-5 py-2.5 text-sm font-bold text-[var(--ink)] hover:bg-slate-50"
             >
-              Cancel
+              {t('cancel')}
             </SpringButton>
             <SpringButton
               onClick={handleContinue}
               className="inline-flex items-center gap-2 rounded-full bg-[#0d7377] px-6 py-2.5 text-sm font-bold text-white shadow-md hover:bg-[#0a5c5f]"
             >
-              <span>Continue</span>
-              <ArrowRight className="h-4 w-4" />
+              <span>{t('continueBtn')}</span>
+              <ArrowRight className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />
             </SpringButton>
           </div>
         </div>

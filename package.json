@@ -2,7 +2,8 @@
   "name": "cambridge-pioneers-learning-app",
   "version": "1.0.0",
   "private": true,
-  "description": "Cambridge Curriculum Grades 1-9 Learning Portal with React, React Spring, Node.js & Supabase",
+  "type": "module",
+  "description": "Cambridge Curriculum KG1-Grade 9 Learning Portal with React, React Spring, Node.js & Supabase",
   "scripts": {
     "install:all": "npm install && cd backend && npm install && cd ../frontend && npm install",
     "dev": "concurrently -n API,WEB -c cyan,green \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",

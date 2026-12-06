@@ -1,5 +1,5 @@
 import express from 'express';
-import { isSupabaseConfigured, supabase } from '../config/supabase.js';
+import { isSupabaseConfigured } from '../config/supabase.js';
 import {
   coerceGrade,
   getGradesOverview,
@@ -22,6 +22,8 @@ import {
   createSignedUploadUrl,
   uploadBase64Asset,
   listLiveUploads,
+  getCustomQuestionsForSkill,
+  getCustomSkillById,
   createLearningResource,
   createCustomQuestion,
   createCustomEnglishItem,
@@ -182,12 +184,8 @@ router.get(
     const count = Math.min(20, Math.max(1, Number(req.query.count) || 10));
     const found = findSkillById(req.params.skillId);
 
-    // Fetch live admin custom questions for this skill from Supabase
-    const { data: customRows } = await supabase
-      .from('custom_questions')
-      .select('*')
-      .eq('skill_id', req.params.skillId)
-      .order('created_at', { ascending: false });
+    // Fetch admin custom questions safely
+    const customRows = await getCustomQuestionsForSkill(req.params.skillId);
 
     const customQuestions = (customRows || []).map((q) => ({
       id: `cq-${q.id}`,
@@ -207,12 +205,8 @@ router.get(
       });
     }
 
-    // Check if skillId is a teacher-uploaded custom skill in learning_skills
-    const { data: customSkill } = await supabase
-      .from('learning_skills')
-      .select('*')
-      .eq('id', req.params.skillId)
-      .maybeSingle();
+    // Check if skillId is a teacher-uploaded custom skill
+    const customSkill = await getCustomSkillById(req.params.skillId);
 
     if (!customSkill) {
       return res.status(404).json({ error: 'Skill not found' });

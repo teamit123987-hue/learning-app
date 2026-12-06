@@ -4,17 +4,32 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-dns.setDefaultResultOrder('ipv4first');
+try {
+  dns.setDefaultResultOrder('ipv4first');
+} catch {
+  // Ignore on runtimes where changing default DNS order isn't supported
+}
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+try {
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
+  dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+} catch {
+  // Vercel serverless provides process.env directly
+}
 
-const rawUrl = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+const rawUrl =
+  process.env.SUPABASE_URL ||
+  process.env.NEXT_PUBLIC_SUPABASE_URL ||
+  process.env.VITE_SUPABASE_URL ||
+  '';
+
 const rawKey =
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
   process.env.SUPABASE_SECRET_KEY ||
   process.env.SUPABASE_ANON_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  process.env.VITE_SUPABASE_ANON_KEY ||
   '';
 
 const isPlaceholder = (val) =>
@@ -25,8 +40,15 @@ const isPlaceholder = (val) =>
 
 export const isSupabaseConfigured = !isPlaceholder(rawUrl) && !isPlaceholder(rawKey);
 
-export const supabase = isSupabaseConfigured
-  ? createClient(rawUrl, rawKey, {
+let client = null;
+if (isSupabaseConfigured) {
+  try {
+    client = createClient(rawUrl, rawKey, {
       auth: { persistSession: false, autoRefreshToken: false }
-    })
-  : null;
+    });
+  } catch (err) {
+    console.warn('Supabase client init warning:', err.message);
+  }
+}
+
+export const supabase = client;

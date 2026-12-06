@@ -27,6 +27,7 @@ import {
 } from './SpringPrimitives';
 import { MathVisuals } from './MathVisuals';
 import { gradeLabel, gradeShort } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import { speakText, stopSpeaking, playChime } from '../lib/speech';
 
 const GRADE_BADGE_COLORS = [
@@ -46,6 +47,7 @@ export function VideoCoursesTab({
   onPracticeSkill,
   onVideoComplete
 }) {
+  const { isAr, t, tGrade, tShortGrade } = useI18n();
   const [activeVideo, setActiveVideo] = useState(null);
   const [filterQuery, setFilterQuery] = useState('');
 
@@ -185,10 +187,10 @@ export function VideoCoursesTab({
               <span>{curriculum?.stage || `Cambridge Stage ${activeGrade}`}</span>
             </div>
             <h1 className="mt-1 font-serif-display text-2xl sm:text-3xl font-bold text-[#0d7377] dark:text-teal-300">
-              {gradeLabel(activeGrade)} Cambridge Videos &amp; Skills
+              {tGrade(activeGrade)} • {t('tabVideos')}
             </h1>
             <p className="mt-1 text-sm text-[var(--muted)]">
-              Bite-sized animated lessons with interactive checkpoints, 0.75× slow voice, and 1-click practice!
+              {t('guideVideos')}
             </p>
           </div>
 
@@ -199,18 +201,18 @@ export function VideoCoursesTab({
               className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-2 text-xs font-bold hover:border-[#0d7377]"
             >
               <Target className="h-4 w-4 text-sky-600" />
-              <span>{allSkills.length} skills</span>
+              <span>{allSkills.length} {isAr ? 'مهارة' : 'skills'}</span>
             </SpringButton>
             <span className="inline-flex items-center gap-2 rounded-full border-2 border-[#0d7377] bg-teal-50 dark:bg-teal-900/40 px-4 py-2 text-xs font-extrabold text-[#0d7377] dark:text-teal-200">
               <Film className="h-4 w-4" />
-              <span>{allSkills.length} videos ({watchedCount} watched)</span>
+              <span>{allSkills.length} {isAr ? `دروس (${watchedCount} مشاهَد)` : `videos (${watchedCount} watched)`}</span>
             </span>
             <SpringButton
               onClick={() => onJumpTab('games')}
               className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-2 text-xs font-bold hover:border-[#0d7377]"
             >
               <Gamepad2 className="h-4 w-4 text-rose-600" />
-              <span>3 games</span>
+              <span>{isAr ? '٣ ألعاب' : '3 games'}</span>
             </SpringButton>
           </div>
         </div>
@@ -219,17 +221,17 @@ export function VideoCoursesTab({
         <div className="mt-5 flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-2 px-1">
             <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--muted)] mr-1 shrink-0">
-              Grades:
+              {isAr ? 'الصفوف:' : 'Grades:'}
             </span>
             {(gradesOverview || []).map((g, idx) => {
               const isActive = g.grade === activeGrade;
               const bg = GRADE_BADGE_COLORS[idx % GRADE_BADGE_COLORS.length];
-              const badgeText = g.grade < 1 ? (g.shortLabel || gradeShort(g.grade)) : String(g.grade);
+              const badgeText = g.grade < 1 ? (tShortGrade(g.grade) || g.shortLabel || gradeShort(g.grade)) : String(g.grade);
               return (
                 <SpringButton
                   key={g.grade}
                   onClick={() => onSelectGrade(g.grade)}
-                  title={`Switch to ${g.label || gradeLabel(g.grade)}`}
+                  title={`${tGrade(g.grade)}`}
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold transition ${
                     isActive
                       ? 'scale-110 text-white shadow-md'
@@ -255,7 +257,7 @@ export function VideoCoursesTab({
             type="search"
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
-            placeholder="Filter Grade topics or videos..."
+            placeholder={isAr ? 'ابحث في المواضيع أو الدروس...' : 'Filter Grade topics or videos...'}
             className="w-full sm:w-64 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-2 text-xs font-semibold outline-none focus:border-[#0d7377]"
           />
         </div>
@@ -275,7 +277,7 @@ export function VideoCoursesTab({
                 <p className="text-xs font-semibold text-[var(--muted)]">{topic.cambridgeStrand}</p>
               </div>
               <span className="rounded-full bg-[var(--surface-soft)] border border-[var(--border)] px-2.5 py-1 text-[11px] font-bold text-[var(--muted)]">
-                {topic.skills.length} {topic.skills.length === 1 ? 'video' : 'videos'}
+                {topic.skills.length} {isAr ? 'دروس' : topic.skills.length === 1 ? 'video' : 'videos'}
               </span>
             </div>
 
@@ -333,20 +335,20 @@ export function VideoCoursesTab({
 
                       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                         <span className="text-[11px] font-bold text-[var(--muted)]">
-                          SmartScore: <strong className="text-[#0d7377] dark:text-teal-300">{score}/100</strong>
+                          {t('smartScore')}: <strong className="text-[#0d7377] dark:text-teal-300">{score}/100</strong>
                         </span>
                         <div className="flex items-center gap-2">
                           <SpringButton
                             onClick={() => handleOpenVideo(skill)}
                             className="rounded-full bg-[#132645] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#1e3a68]"
                           >
-                            Watch Video
+                            {t('watchVideo')}
                           </SpringButton>
                           <SpringButton
                             onClick={() => onPracticeSkill(skill.id)}
                             className="rounded-full border border-[#0d7377] px-3 py-1.5 text-[11px] font-bold text-[#0d7377] dark:text-teal-300 hover:bg-[#0d7377] hover:text-white"
                           >
-                            Practice →
+                            {t('practiceArrow')}
                           </SpringButton>
                         </div>
                       </div>

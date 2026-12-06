@@ -15,40 +15,40 @@ import {
 } from 'lucide-react';
 import { SpringCard, SpringTiltCard, SpringButton, SpringTrailList } from './SpringPrimitives';
 import { StageSceneBanner } from './SceneArtwork';
-import { gradeLabel, gradeShort } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 
 const STAGE_BANDS = [
   {
     id: 'lower',
-    title: 'Little Explorers',
-    range: 'KG 1 – Grade 2 • Early Years & Primary',
-    subtitle: 'Phonics, Numbers 1–100, Shapes & Understanding the World',
+    titleKey: 'bandLowerTitle',
+    rangeKey: 'bandLowerRange',
+    subKey: 'bandLowerSub',
     accent: '#b8862b',
     scene: 'oasis',
     grades: [-1, 0, 1, 2],
-    ctaLabel: 'Open KG 1 – Grade 2',
+    ctaKey: 'bandLowerCta',
     icon: '🌴'
   },
   {
     id: 'middle',
-    title: 'Junior Adventurers',
-    range: 'Grades 3 – 6 • Cambridge Primary',
-    subtitle: '0096 Maths, 0097 Science, 0058 English, 0059 Computing & 0067 Art',
+    titleKey: 'bandMiddleTitle',
+    rangeKey: 'bandMiddleRange',
+    subKey: 'bandMiddleSub',
     accent: '#1a5e56',
     scene: 'harbour',
     grades: [3, 4, 5, 6],
-    ctaLabel: 'Open Grades 3 – 6',
+    ctaKey: 'bandMiddleCta',
     icon: '⛵'
   },
   {
     id: 'upper',
-    title: 'Young Scholars',
-    range: 'Grades 7 – 9 • Lower Secondary',
-    subtitle: '0862 Maths, 0893 Science, 0861 English & 0860 Python/Logic',
+    titleKey: 'bandUpperTitle',
+    rangeKey: 'bandUpperRange',
+    subKey: 'bandUpperSub',
     accent: '#132645',
     scene: 'fort',
     grades: [7, 8, 9],
-    ctaLabel: 'Open Grades 7 – 9',
+    ctaKey: 'bandUpperCta',
     icon: '🏰'
   }
 ];
@@ -61,6 +61,7 @@ export function LandingHome({
   onQuickJumpTab,
   onSpeak
 }) {
+  const { isAr, t, tGrade, tShortGrade } = useI18n();
   const gradeMap = Object.fromEntries((gradesOverview || []).map((g) => [g.grade, g]));
 
   return (
@@ -78,19 +79,19 @@ export function LandingHome({
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-extrabold uppercase tracking-widest text-amber-300">
-                    IPS CAMBRIDGE ACADEMY
+                    {t('heroEyebrow')}
                   </p>
                   <p className="text-xs text-slate-300 font-medium leading-snug">
-                    KG 1 to Grade 9 Portal • Leading Through Knowledge
+                    {t('heroTagline')}
                   </p>
                 </div>
               </div>
 
               <h1 className="font-serif-display text-2xl sm:text-4xl font-bold tracking-tight text-white leading-tight break-words">
-                Learn Smart &amp; Master Every Skill
+                {t('heroTitle')}
               </h1>
               <p className="mt-3 text-xs sm:text-sm text-slate-200 max-w-lg leading-relaxed">
-                Reading • Writing • Speaking • Listening • Video Courses • SmartScore Maths • Computing &amp; Art
+                {t('heroSub')}
               </p>
             </div>
 
@@ -101,20 +102,22 @@ export function LandingHome({
                   className="w-full sm:w-auto sm:flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#b8862b] px-5 py-3 text-sm font-extrabold text-white shadow-lg hover:bg-amber-600"
                 >
                   <Play className="h-4 w-4 fill-white" />
-                  <span>Continue {gradeLabel(activeGrade)}</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <span>{t('heroContinuePrefix')} {tGrade(activeGrade)}</span>
+                  <ArrowRight className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />
                 </SpringButton>
 
                 <SpringButton
                   onClick={() =>
                     onSpeak(
-                      `Welcome to International Pioneers School! Choose any class from KG 1 to Grade 9 for Reading, Writing, Speaking, Listening, Maths, Science, Computing and Art.`
+                      isAr
+                        ? 'مرحباً بكم في مدرسة رواد العلم الدولية! اختر صفك من روضة ١ إلى الصف التاسع للقراءة والكتابة والتحدث والاستماع والرياضيات والعلوم والحوسبة والفنون.'
+                        : 'Welcome to International Pioneers School! Choose any class from KG 1 to Grade 9 for Reading, Writing, Speaking, Listening, Maths, Science, Computing and Art.'
                     )
                   }
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-4 py-3 text-sm font-bold text-white hover:bg-white/20"
                 >
                   <Volume2 className="h-4 w-4" />
-                  <span>Listen</span>
+                  <span>{t('heroListen')}</span>
                 </SpringButton>
               </div>
 
@@ -123,7 +126,7 @@ export function LandingHome({
                 className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0d7377] px-4 py-2.5 text-xs font-extrabold text-white shadow-md hover:bg-[#0b6165]"
               >
                 <GraduationCap className="h-4 w-4" />
-                <span>Select Class (KG 1 – Grade 9)</span>
+                <span>{t('heroSelectClass')}</span>
               </SpringButton>
             </div>
           </div>
@@ -137,13 +140,13 @@ export function LandingHome({
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#132645]/90 via-[#132645]/20 to-transparent" />
             <div className="pointer-events-none absolute top-3 right-3 rounded-full bg-[#132645]/80 px-2.5 sm:px-3 py-1 text-[10px] sm:text-[11px] font-extrabold text-amber-200 backdrop-blur-sm border border-white/15">
-              Cambridge International Pathway
+              {t('campusBadgeTop')}
             </div>
             <div className="pointer-events-none absolute bottom-3 left-3 right-3 flex flex-wrap items-end justify-between gap-2">
               <div className="max-w-full rounded-2xl bg-[#132645]/85 px-3 sm:px-3.5 py-2 backdrop-blur-md border border-white/15">
-                <p className="text-xs font-extrabold text-white">Rowad Al-Ilm Al-Dowaliyah • IPS</p>
+                <p className="text-xs font-extrabold text-white">{t('campusName')}</p>
                 <p className="text-[10.5px] sm:text-[11px] text-amber-300 font-semibold leading-snug">
-                  Early Years (KG 1–2) • Primary (1–6) • Lower Secondary (7–9)
+                  {t('campusPath')}
                 </p>
               </div>
             </div>
@@ -156,32 +159,32 @@ export function LandingHome({
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#0d7377] dark:text-teal-300">
-              4 CORE SKILLS (L·R·S·W) • {gradeLabel(activeGrade)}
+              {t('coreStripEyebrow')} • {tGrade(activeGrade)}
             </p>
             <h2 className="font-serif-display text-lg sm:text-xl font-bold">
-              Jump Straight Into Core Language &amp; Studio Skills
+              {t('coreStripTitle')}
             </h2>
           </div>
           <span className="text-xs font-bold text-[var(--muted)]">
-            Cambridge 0058 / 0861 &amp; Early Years
+            {t('coreStripSub')}
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
           {[
-            { tab: 'reading', icon: BookOpen, label: 'Reading', sub: 'Stories & Vocab', cls: 'bg-[#132645] text-white' },
-            { tab: 'writing', icon: Pencil, label: 'Writing', sub: 'Tiles & Sentences', cls: 'bg-[#8f1d21] text-white' },
-            { tab: 'speaking', icon: Mic, label: 'Speaking', sub: 'Voice Mic Coach', cls: 'bg-[#0d7377] text-white' },
-            { tab: 'listening', icon: Headphones, label: 'Listening', sub: 'Audio & Check', cls: 'bg-[#b8862b] text-white' },
-            { tab: 'computing', icon: Cpu, label: 'Computing & Art', sub: '0059/0860 & 0067', cls: 'bg-indigo-700 text-white' },
-            { tab: 'science', icon: FlaskConical, label: 'Science Lab', sub: '0097 / 0893 Labs', cls: 'bg-emerald-700 text-white' }
+            { tab: 'reading', icon: BookOpen, label: t('readingLabel'), sub: t('readingSub'), cls: 'bg-[#132645] text-white' },
+            { tab: 'writing', icon: Pencil, label: t('writingLabel'), sub: t('writingSub'), cls: 'bg-[#8f1d21] text-white' },
+            { tab: 'speaking', icon: Mic, label: t('speakingLabel'), sub: t('speakingSub'), cls: 'bg-[#0d7377] text-white' },
+            { tab: 'listening', icon: Headphones, label: t('listeningLabel'), sub: t('listeningSub'), cls: 'bg-[#b8862b] text-white' },
+            { tab: 'computing', icon: Cpu, label: t('computingArtLabel'), sub: t('computingArtSub'), cls: 'bg-indigo-700 text-white' },
+            { tab: 'science', icon: FlaskConical, label: t('scienceLabLabel'), sub: t('scienceLabSub'), cls: 'bg-emerald-700 text-white' }
           ].map((btn) => {
             const Icon = btn.icon;
             return (
               <SpringButton
                 key={btn.tab}
                 onClick={() => onQuickJumpTab(btn.tab)}
-                className="flex flex-col items-start gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3 text-left hover:border-[#0d7377] transition"
+                className={`flex flex-col items-start gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3 hover:border-[#0d7377] transition ${isAr ? 'text-right' : 'text-left'}`}
               >
                 <span className={`flex h-9 w-9 items-center justify-center rounded-xl shadow-xs ${btn.cls}`}>
                   <Icon className="h-4 w-4" />
@@ -200,16 +203,16 @@ export function LandingHome({
       <div>
         <div className="flex flex-wrap items-end justify-between gap-3 mb-4">
           <div>
-            <h2 className="font-serif-display text-xl sm:text-2xl font-bold">Choose Your Class</h2>
+            <h2 className="font-serif-display text-xl sm:text-2xl font-bold">{t('chooseClassTitle')}</h2>
             <p className="text-xs sm:text-sm text-[var(--muted)]">
-              Tap your exact class (KG 1 – Grade 9) aligned with Cambridge Curriculum PDFs
+              {t('chooseClassSub')}
             </p>
           </div>
           <SpringButton
             onClick={onOpenSelectClass}
             className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-xs font-bold hover:border-[#0d7377]"
           >
-            Select Class Modal ▾
+            {t('selectClassModalBtn')}
           </SpringButton>
         </div>
 
@@ -224,12 +227,12 @@ export function LandingHome({
 
                 <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
                   <span className="rounded-full bg-black/50 px-3 py-1 text-[10.5px] font-bold text-white backdrop-blur-xs truncate">
-                    {band.range}
+                    {t(band.rangeKey)}
                   </span>
                   <button
                     type="button"
-                    onClick={() => onSpeak(`${band.title}. ${band.range}. ${band.subtitle}`)}
-                    aria-label={`Listen to ${band.title}`}
+                    onClick={() => onSpeak(`${t(band.titleKey)}. ${t(band.rangeKey)}. ${t(band.subKey)}`)}
+                    aria-label={`Listen to ${t(band.titleKey)}`}
                     className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-xs hover:bg-black/70"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
@@ -242,9 +245,9 @@ export function LandingHome({
                   </span>
                   <div className="min-w-0">
                     <h3 className="font-serif-display text-lg font-bold leading-tight drop-shadow">
-                      {band.title}
+                      {t(band.titleKey)}
                     </h3>
-                    <p className="text-[11px] text-white/95 truncate drop-shadow">{band.subtitle}</p>
+                    <p className="text-[11px] text-white/95 truncate drop-shadow">{t(band.subKey)}</p>
                   </div>
                 </div>
               </div>
@@ -259,13 +262,13 @@ export function LandingHome({
                       <SpringButton
                         key={gNum}
                         onClick={() => onEnterGrade(gNum, 'videos')}
-                        className={`flex items-center justify-between rounded-2xl border px-3 py-2.5 text-left transition ${
+                        className={`flex items-center justify-between rounded-2xl border px-3 py-2.5 transition ${
                           isSelected
                             ? 'border-[#1a5e56] bg-[#1a5e56] text-white shadow-sm'
                             : 'border-[var(--border)] bg-[var(--surface-soft)] text-[var(--ink)] hover:border-[#0d7377]'
-                        }`}
+                        } ${isAr ? 'text-right' : 'text-left'}`}
                       >
-                        <span className="text-xs font-extrabold">{g?.label || gradeLabel(gNum)}</span>
+                        <span className="text-xs font-extrabold">{tGrade(gNum)}</span>
                         <span className="text-base">{g?.emoji || '📘'}</span>
                       </SpringButton>
                     );
@@ -280,7 +283,7 @@ export function LandingHome({
                     className="flex w-full items-center justify-center gap-2 rounded-2xl py-2.5"
                     style={{ backgroundColor: band.accent }}
                   >
-                    {band.ctaLabel} <ArrowRight className="h-3.5 w-3.5" />
+                    {t(band.ctaKey)} <ArrowRight className={`h-3.5 w-3.5 ${isAr ? 'rotate-180' : ''}`} />
                   </span>
                 </SpringButton>
               </div>
@@ -292,10 +295,10 @@ export function LandingHome({
       {/* Bottom 4 Feature Quick-Jump Cards */}
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         {[
-          { tab: 'videos', icon: Film, title: 'Video Courses', desc: 'Clips & pause quizzes', color: 'bg-[#132645]' },
-          { tab: 'reading', icon: BookOpen, title: 'Reading & Listening', desc: 'Cambridge stories & audio', color: 'bg-[#1a5e56]' },
-          { tab: 'speaking', icon: Mic, title: 'Speaking & Writing', desc: 'Mic coach & word tiles', color: 'bg-[#8f1d21]' },
-          { tab: 'analytics', icon: Award, title: 'Quizzes & Map', desc: `${gradeShort(activeGrade)} Stars & Atlas`, color: 'bg-[#b8862b]' }
+          { tab: 'videos', icon: Film, title: t('bottomVideos'), desc: t('bottomVideosSub'), color: 'bg-[#132645]' },
+          { tab: 'reading', icon: BookOpen, title: t('bottomReadListen'), desc: t('bottomReadListenSub'), color: 'bg-[#1a5e56]' },
+          { tab: 'speaking', icon: Mic, title: t('bottomSpeakWrite'), desc: t('bottomSpeakWriteSub'), color: 'bg-[#8f1d21]' },
+          { tab: 'analytics', icon: Award, title: t('bottomReport'), desc: `${tShortGrade(activeGrade)} • ${t('bottomReportSub')}`, color: 'bg-[#b8862b]' }
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -311,7 +314,7 @@ export function LandingHome({
                 <p className="text-sm font-extrabold truncate">{item.title}</p>
                 <p className="text-xs text-[var(--muted)] truncate">{item.desc}</p>
               </div>
-              <ArrowRight className="h-4 w-4 text-[var(--muted)]" />
+              <ArrowRight className={`h-4 w-4 text-[var(--muted)] ${isAr ? 'rotate-180' : ''}`} />
             </SpringCard>
           );
         })}

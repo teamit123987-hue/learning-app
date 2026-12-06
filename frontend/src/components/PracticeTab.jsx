@@ -19,7 +19,8 @@ import {
   SpringCelebrationBurst
 } from './SpringPrimitives';
 import { MathVisuals } from './MathVisuals';
-import { api, gradeLabel } from '../lib/api';
+import { api } from '../lib/api';
+import { useI18n } from '../lib/i18n';
 import { speakText, playChime } from '../lib/speech';
 
 export function PracticeTab({
@@ -31,6 +32,7 @@ export function PracticeTab({
   onPracticeSaved,
   onOpenVideosTab
 }) {
+  const { isAr, t, tGrade } = useI18n();
   const topics = curriculum?.topics || [];
   const allSkills = topics.flatMap((t) => t.skills);
   const activeSkill = allSkills.find((s) => s.id === selectedSkillId) || allSkills[0];
@@ -92,29 +94,42 @@ export function PracticeTab({
     const userAnswer = currentQuestion.type === 'input' ? typedInput.trim() : selectedChoice;
     if (!userAnswer) return;
 
-    const res = await api.submitPractice({
-      skillId: activeSkill.id,
-      userAnswer,
-      expectedAnswer: currentQuestion.answer,
-      timeDeltaSec: 12
-    });
+    try {
+      const res = await api.submitPractice({
+        skillId: activeSkill.id,
+        userAnswer,
+        expectedAnswer: currentQuestion.answer,
+        timeDeltaSec: 12
+      });
 
-    if (res.isCorrect) {
-      playChime('success', audioEnabled);
-      setBurstKey((k) => k + 1);
-    } else {
-      playChime('error', audioEnabled);
+      if (res.isCorrect) {
+        playChime('success', audioEnabled);
+        setBurstKey((k) => k + 1);
+      } else {
+        playChime('error', audioEnabled);
+      }
+
+      if (res.state) onPracticeSaved(res.state);
+      setFeedback({
+        isCorrect: res.isCorrect,
+        explanation: currentQuestion.explanation,
+        userAnswer,
+        expectedAnswer: currentQuestion.answer,
+        delta: res.delta,
+        starsEarned: res.starsEarned
+      });
+    } catch {
+      const isCorrect = String(userAnswer).trim().toLowerCase() === String(currentQuestion.answer).trim().toLowerCase();
+      playChime(isCorrect ? 'success' : 'error', audioEnabled);
+      setFeedback({
+        isCorrect,
+        explanation: currentQuestion.explanation,
+        userAnswer,
+        expectedAnswer: currentQuestion.answer,
+        delta: isCorrect ? 10 : 0,
+        starsEarned: isCorrect ? 1 : 0
+      });
     }
-
-    onPracticeSaved(res.state);
-    setFeedback({
-      isCorrect: res.isCorrect,
-      explanation: currentQuestion.explanation,
-      userAnswer,
-      expectedAnswer: currentQuestion.answer,
-      delta: res.delta,
-      starsEarned: res.starsEarned
-    });
   };
 
   const handleNextQuestion = async () => {
@@ -123,8 +138,16 @@ export function PracticeTab({
     setTypedInput('');
     const nextIdx = questionIndex + 1;
     if (bundle && nextIdx >= bundle.questions.length) {
-      const more = await api.getNextQuestion(activeSkill.id, nextIdx);
-      setBundle((prev) => ({ ...prev, questions: [...prev.questions, more.question] }));
+      try {
+        const more = await api.getNextQuestion(activeSkill.id, nextIdx);
+        if (more?.question) {
+          setBundle((prev) => ({ ...prev, questions: [...prev.questions, more.question] }));
+        }
+      } catch {
+        // Loop cleanly over loaded questions if offline
+        setQuestionIndex(0);
+        return;
+      }
     }
     setQuestionIndex(nextIdx);
   };
@@ -171,7 +194,7 @@ export function PracticeTab({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)]">
-              Cambridge {gradeLabel(curriculum?.grade)} • Practice Skills
+              {tGrade(curriculum?.grade)} • {t('tabPractice')}
             </p>
             <h2 className="text-base sm:text-lg font-extrabold text-[var(--ink)]">
               {activeSkill?.code}: {activeSkill?.title}
@@ -212,15 +235,15 @@ export function PracticeTab({
                 className="inline-flex items-center gap-2 rounded-full border border-sky-300 bg-sky-50 dark:bg-sky-900/30 px-4 py-2 text-xs font-extrabold text-sky-700 dark:text-sky-200"
               >
                 {showExample ? <ChevronUp className="h-4 w-4" /> : <Lightbulb className="h-4 w-4" />}
-                <span>{showExample ? 'Back to practice' : 'Learn with an example'}</span>
+                <span>{showExample ? (isAr ? 'العودة للتدريب' : 'Back to practice') : t('learnWithExample')}</span>
               </SpringButton>
-              <span className="text-xs font-bold text-[var(--muted)]">or</span>
+              <span className="text-xs font-bold text-[var(--muted)]">{isAr ? 'أو' : 'or'}</span>
               <SpringButton
                 onClick={onOpenVideosTab}
                 className="inline-flex items-center gap-2 rounded-full border border-teal-300 bg-teal-50 dark:bg-teal-900/30 px-4 py-2 text-xs font-extrabold text-[#0d7377] dark:text-teal-200"
               >
                 <Film className="h-4 w-4" />
-                <span>Watch a video</span>
+                <span>{t('watchVideo')}</span>
               </SpringButton>
             </div>
 
@@ -228,7 +251,7 @@ export function PracticeTab({
             {showExample && activeSkill?.example ? (
               <div className="space-y-5">
                 <h3 className="text-2xl font-extrabold text-lime-700 dark:text-lime-400">
-                  Learn with an example
+                  {t('learnWithExample')}
                 </h3>
 
                 {/* Question Card with green vertical left ribbon */}
@@ -248,9 +271,11 @@ export function PracticeTab({
                       >
                         <Volume2 className="h-4 w-4" />
                       </button>
-                      <p className="text-base font-extrabold">{activeSkill.example.prompt}</p>
+                      <p className="text-base font-extrabold" dir="ltr">{activeSkill.example.prompt}</p>
                     </div>
-                    <MathVisuals visual={activeSkill.example.visual} />
+                    <div dir="ltr">
+                      <MathVisuals visual={activeSkill.example.visual} />
+                    </div>
                   </div>
                 </div>
 
@@ -306,9 +331,9 @@ export function PracticeTab({
                     </button>
                     <div>
                       <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-                        Question {questionIndex + 1}
+                        {isAr ? `السؤال ${questionIndex + 1}` : `Question ${questionIndex + 1}`}
                       </p>
-                      <h3 className="mt-0.5 text-lg sm:text-xl font-extrabold leading-snug">
+                      <h3 className="mt-0.5 text-lg sm:text-xl font-extrabold leading-snug" dir="ltr">
                         {currentQuestion.prompt}
                       </h3>
                     </div>
@@ -323,12 +348,14 @@ export function PracticeTab({
                     }`}
                   >
                     <Pencil className="h-3.5 w-3.5" />
-                    <span>Scratchpad</span>
+                    <span>{isAr ? 'مسودة' : 'Scratchpad'}</span>
                   </SpringButton>
                 </div>
 
                 {/* Visual Diagram */}
-                <MathVisuals visual={currentQuestion.visual} />
+                <div dir="ltr">
+                  <MathVisuals visual={currentQuestion.visual} />
+                </div>
 
                 {/* Interactive Scratchpad Canvas */}
                 {showScratchpad && (
@@ -373,7 +400,7 @@ export function PracticeTab({
                     />
                   </div>
                 ) : (
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-2" dir="ltr">
                     {(currentQuestion.choices || []).map((choice, idx) => {
                       const picked = selectedChoice === choice;
                       const letter = String.fromCharCode(65 + idx);
@@ -410,7 +437,7 @@ export function PracticeTab({
                       disabled={currentQuestion.type === 'input' ? !typedInput.trim() : !selectedChoice}
                       className="rounded-2xl bg-lime-600 px-8 py-3 text-sm font-extrabold text-white shadow-md hover:bg-lime-700 disabled:opacity-45"
                     >
-                      Submit
+                      {t('submitAnswer')}
                     </SpringButton>
                   </div>
                 ) : feedback.isCorrect ? (
@@ -418,10 +445,10 @@ export function PracticeTab({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
                         <CheckCircle2 className="h-6 w-6" />
-                        <span className="text-lg font-extrabold">Brilliant! Spot on!</span>
+                        <span className="text-lg font-extrabold">{isAr ? 'أحسنت! إجابة ممتازة!' : 'Brilliant! Spot on!'}</span>
                       </div>
                       <span className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-extrabold text-white">
-                        +{feedback.delta} SmartScore • +{feedback.starsEarned} ⭐
+                        +{feedback.delta} {t('smartScore')} • +{feedback.starsEarned} ⭐
                       </span>
                     </div>
                     <p className="text-sm font-semibold">{feedback.explanation}</p>
@@ -429,8 +456,8 @@ export function PracticeTab({
                       onClick={handleNextQuestion}
                       className="inline-flex items-center gap-2 rounded-xl bg-[#132645] px-6 py-2.5 text-sm font-extrabold text-white"
                     >
-                      <span>Next Question</span>
-                      <ArrowRight className="h-4 w-4" />
+                      <span>{t('nextQuestion')}</span>
+                      <ArrowRight className={`h-4 w-4 ${isAr ? 'rotate-180' : ''}`} />
                     </SpringButton>
                   </div>
                 ) : (
@@ -483,7 +510,7 @@ export function PracticeTab({
         <div className="lg:col-span-3 space-y-3">
           <SpringCard hoverLift={false} className="overflow-hidden rounded-2xl card-elevated text-center">
             <div className="bg-[#7bb43d] px-3 py-2 text-xs font-extrabold uppercase tracking-wide text-white">
-              Questions answered
+              {t('questionsAnswered')}
             </div>
             <div className="py-4">
               <SpringNumber value={progress.questions_answered || 0} className="text-3xl font-black" />
@@ -492,7 +519,7 @@ export function PracticeTab({
 
           <SpringCard hoverLift={false} className="overflow-hidden rounded-2xl card-elevated text-center">
             <div className="bg-[#1fa2d6] px-3 py-2 text-xs font-extrabold uppercase tracking-wide text-white">
-              Time elapsed
+              {t('timeElapsed')}
             </div>
             <div className="py-3.5">
               {showExample ? (
@@ -520,7 +547,7 @@ export function PracticeTab({
 
           <SpringCard hoverLift={false} className="overflow-hidden rounded-2xl card-elevated text-center">
             <div className="flex items-center justify-center gap-1.5 bg-[#e66c37] px-3 py-2 text-xs font-extrabold uppercase tracking-wide text-white">
-              <span>SmartScore out of 100</span>
+              <span>{t('smartScore')} ({t('outOf100')})</span>
               <button
                 type="button"
                 onClick={() => setShowSmartScoreHelp((s) => !s)}
