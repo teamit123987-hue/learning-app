@@ -16,13 +16,20 @@ import {
   Sliders,
   FlaskConical,
   BookOpen,
+  Headphones,
+  Mic,
+  Pencil,
+  Cpu,
+  Palette,
+  UploadCloud,
   GraduationCap,
   X,
   Star,
   Flame,
-  Languages
+  Languages,
+  Menu
 } from 'lucide-react';
-import { api } from './lib/api';
+import { api, coerceGrade, gradeLabel, gradeShort } from './lib/api';
 import { speakText } from './lib/speech';
 import {
   SpringButton,
@@ -41,17 +48,35 @@ import { QuizzesTab } from './components/QuizzesTab';
 import { VisualLabTab } from './components/VisualLabTab';
 import { ScienceStudioTab } from './components/ScienceStudioTab';
 import { EnglishStudioTab } from './components/EnglishStudioTab';
+import { ComputingArtTab } from './components/ComputingArtTab';
 import { AnalyticsTab } from './components/AnalyticsTab';
+import { AdminPanelTab } from './components/AdminPanelTab';
 
 const TABS = [
-  { id: 'videos', group: 'LEARNING MODULES', label: 'Video Tutorials', icon: Film, guide: 'Watch bite-sized Cambridge video lessons with interactive pause quizzes!' },
+  { id: 'videos', group: 'LEARNING MODULES', label: 'Video Courses', icon: Film, guide: 'Watch bite-sized Cambridge video lessons with interactive pause quizzes!' },
   { id: 'practice', group: 'LEARNING MODULES', label: 'Skill Practice', icon: Target, guide: 'Build your SmartScore to 80 (Proficiency) or 100 (Mastery)!' },
-  { id: 'games', group: 'LEARNING MODULES', label: 'Play Games', icon: Gamepad2, guide: 'Play Bubbles, Dhow Order Builder, or Fluency Sprint to win Golden Stars!' },
-  { id: 'quizzes', group: 'LEARNING MODULES', label: 'Quick Quizzes', icon: Sparkles, guide: '5 quick Cambridge Checkpoint questions with gentle hints!' },
-  { id: 'lab', group: 'CAMBRIDGE STUDIOS', label: 'Visual Lab', icon: Sliders, guide: 'Touch, slide, and explore numbers, fractions, angles, and linear graphs!' },
-  { id: 'science', group: 'CAMBRIDGE STUDIOS', label: 'Science Studio', icon: FlaskConical, guide: 'Run Cambridge Biology, Chemistry, Physics, and Earth experiments!' },
-  { id: 'english', group: 'CAMBRIDGE STUDIOS', label: 'English Studio', icon: BookOpen, guide: 'Practice Listening, Story Reading, Word Tiles, and Guided Writing!' },
-  { id: 'analytics', group: 'CAMBRIDGE STUDIOS', label: 'Analytics & Map', icon: BarChart3, guide: 'Check your SmartScore breakdown, Journey Atlas, and Scholar Outfits!' }
+  { id: 'games', group: 'LEARNING MODULES', label: 'Play Games', icon: Gamepad2, guide: 'Play Bubbles, Order Builder, or Fluency Sprint to win Golden Stars!' },
+  { id: 'quizzes', group: 'LEARNING MODULES', label: 'Quick Quizzes', icon: Sparkles, guide: 'Quick Cambridge Checkpoint questions with gentle hints & live teacher additions!' },
+  { id: 'analytics', group: 'LEARNING MODULES', label: 'Report & Map', icon: BarChart3, guide: 'Check your SmartScore breakdown, Journey Atlas, and Scholar Outfits!' },
+
+  { id: 'listening', group: '4 CORE SKILLS (L·R·S·W)', label: 'Listening', icon: Headphones, guide: 'Listen to Cambridge English audio prompts at normal or 0.75× slow speed!' },
+  { id: 'reading', group: '4 CORE SKILLS (L·R·S·W)', label: 'Reading', icon: BookOpen, guide: 'Explore stories, tap sentences for read-aloud, and master Arabic vocabulary!' },
+  { id: 'speaking', group: '4 CORE SKILLS (L·R·S·W)', label: 'Speaking', icon: Mic, guide: 'Practice reading aloud with the Live Microphone Coach & pronunciation scoring!' },
+  { id: 'writing', group: '4 CORE SKILLS (L·R·S·W)', label: 'Writing', icon: Pencil, guide: 'Spell key words with Word Tiles and craft guided Cambridge sentences!' },
+
+  { id: 'computing', group: 'CAMBRIDGE STUDIOS', label: 'Computing (0059/0860)', icon: Cpu, guide: 'Explore Binary, Secret Ciphers, Logic Gates & Algorithms (0059 & 0860)!' },
+  { id: 'art', group: 'CAMBRIDGE STUDIOS', label: 'Art & Design (0067)', icon: Palette, guide: 'Blend primary paints, create symmetry mosaics & reflect artistically (0067)!' },
+  { id: 'science', group: 'CAMBRIDGE STUDIOS', label: 'Science Lab (0097/0893)', icon: FlaskConical, guide: 'Run Cambridge Biology, Chemistry, Physics, and Earth experiments!' },
+  { id: 'lab', group: 'CAMBRIDGE STUDIOS', label: 'Visual Math Lab', icon: Sliders, guide: 'Touch, slide, and explore Ten-Frames, Fractions, Angles, and Linear Graphs!' },
+
+  { id: 'admin', group: 'PORTAL & ADMIN', label: 'Admin Upload Panel', icon: UploadCloud, guide: 'Upload PDFs, videos, questions & lessons straight to Live Supabase (Web + Mobile)!' }
+];
+
+const TAB_GROUPS = [
+  'LEARNING MODULES',
+  '4 CORE SKILLS (L·R·S·W)',
+  'CAMBRIDGE STUDIOS',
+  'PORTAL & ADMIN'
 ];
 
 const OUTFIT_EMOJI = {
@@ -72,7 +97,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('videos');
   const [selectedSkillId, setSelectedSkillId] = useState(null);
 
-  // Modals & Drawers
+  // Modals & Mobile Drawer
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectClassOpen, setSelectClassOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -91,7 +117,7 @@ export default function App() {
     arabic_hints: true,
     audio_enabled: true
   };
-  const activeGrade = profile.active_grade || 4;
+  const activeGrade = coerceGrade(profile.active_grade, 4);
   const darkTheme = profile.theme_mode === 'dark';
   const arabicHints = profile.arabic_hints !== false;
   const audioEnabled = profile.audio_enabled !== false;
@@ -100,14 +126,14 @@ export default function App() {
     document.documentElement.classList.toggle('dark', darkTheme);
   }, [darkTheme]);
 
-  // Initial load: grades overview + student profile
+  // Initial load: grades overview + student profile from Live Supabase Backend
   useEffect(() => {
     async function boot() {
       try {
         const [ov, st] = await Promise.all([api.getOverview(), api.getStudent()]);
         setGradesOverview(ov.grades || []);
         setStudentState(st);
-        const g = st?.profile?.active_grade || 4;
+        const g = coerceGrade(st?.profile?.active_grade, 4);
         const cur = await api.getGradeCurriculum(g);
         setCurriculum(cur);
         setNoteDraft(st?.studyNotes?.[g] || '');
@@ -120,9 +146,17 @@ export default function App() {
     boot();
   }, []);
 
-  // Load curriculum when activeGrade changes
-  const switchGrade = async (gradeNum, targetTab = null) => {
-    const cleanGrade = Math.max(1, Math.min(9, Number(gradeNum) || 4));
+  const refreshCurrentGradeCurriculum = async (targetGrade = activeGrade) => {
+    const clean = coerceGrade(targetGrade, activeGrade);
+    const cur = await api.getGradeCurriculum(clean);
+    if (clean === activeGrade) {
+      setCurriculum(cur);
+    }
+  };
+
+  // Switch grade across KG 1 (-1), KG 2 (0), Grade 1..9
+  const switchGrade = async (gradeVal, targetTab = null) => {
+    const cleanGrade = coerceGrade(gradeVal, 4);
     const [cur, prefRes] = await Promise.all([
       api.getGradeCurriculum(cleanGrade),
       api.updatePreferences({ active_grade: cleanGrade })
@@ -133,6 +167,7 @@ export default function App() {
     const firstSkill = cur?.topics?.[0]?.skills?.[0]?.id;
     if (firstSkill) setSelectedSkillId(firstSkill);
     setInWorkspace(true);
+    setMobileMenuOpen(false);
     if (targetTab) setActiveTab(targetTab);
   };
 
@@ -172,7 +207,13 @@ export default function App() {
     setActiveTab('practice');
   };
 
-  const allGradeSkills = (curriculum?.topics || []).flatMap((t) => t.skills);
+  const handleSelectTab = (tabId) => {
+    setActiveTab(tabId);
+    setInWorkspace(true);
+    setMobileMenuOpen(false);
+  };
+
+  const allGradeSkills = (curriculum?.topics || []).flatMap((t) => t.skills || []);
   const overallProgress = allGradeSkills.length
     ? Math.round(
         allGradeSkills.reduce(
@@ -183,13 +224,15 @@ export default function App() {
     : 0;
 
   const activeTabMeta = TABS.find((t) => t.id === activeTab) || TABS[0];
+  const isLanguageCoreTab = ['listening', 'reading', 'speaking', 'writing'].includes(activeTab);
+  const isComputingArtTab = ['computing', 'art'].includes(activeTab);
 
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--canvas)]">
         <div className="text-center space-y-3">
           <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-[#0d7377] border-t-transparent" />
-          <p className="font-serif-display text-lg font-bold">Loading Cambridge Pioneers Portal...</p>
+          <p className="font-serif-display text-lg font-bold">Loading IPS Cambridge Portal...</p>
         </div>
       </div>
     );
@@ -197,43 +240,53 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[var(--canvas)] text-[var(--ink)] flex flex-col">
-      {/* Clean School Portal Top Bar (Matches reference & uploaded screenshot) */}
+      {/* Clean Responsive School Portal Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3 min-w-0">
-            {inWorkspace && (
-              <SpringButton
-                onClick={() => setInWorkspace(false)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-bold hover:border-[#0d7377]"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Back</span>
-              </SpringButton>
-            )}
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            {inWorkspace ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(true)}
+                  aria-label="Open mobile navigation"
+                  className="inline-flex lg:hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-soft)]"
+                >
+                  <Menu className="h-4 w-4" />
+                </button>
+                <SpringButton
+                  onClick={() => setInWorkspace(false)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-2.5 sm:px-3 py-2 text-xs font-bold hover:border-[#0d7377]"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Home</span>
+                </SpringButton>
+              </>
+            ) : null}
 
             <button
               type="button"
               onClick={() => setInWorkspace(false)}
-              className="flex items-center gap-2.5 text-left min-w-0"
+              className="flex items-center gap-2 sm:gap-2.5 text-left min-w-0"
             >
               <img
                 src="/images/ips-logo.png"
                 alt="International Pioneers School Crest"
-                className="h-11 w-11 shrink-0 rounded-full bg-white p-0.5 object-contain shadow-sm border border-amber-400/50"
+                className="h-9 w-9 sm:h-11 sm:w-11 shrink-0 rounded-full bg-white p-0.5 object-contain shadow-sm border border-amber-400/50"
               />
               <div className="min-w-0">
-                <p className="font-serif-display text-sm sm:text-base font-extrabold truncate">
-                  {inWorkspace ? `Grade ${activeGrade} • ${curriculum?.band || 'IPS Cambridge'}` : 'International Pioneers School'}
+                <p className="font-serif-display text-xs sm:text-base font-extrabold truncate">
+                  {inWorkspace ? `${gradeLabel(activeGrade)} • ${curriculum?.band || 'IPS Cambridge'}` : 'International Pioneers School'}
                 </p>
-                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#8f1d21] dark:text-amber-300 truncate">
-                  IPS CAMBRIDGE PORTAL • GRADES 1 – 9
+                <p className="text-[9.5px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#8f1d21] dark:text-amber-300 truncate">
+                  IPS CAMBRIDGE • KG 1 – GRADE 9
                 </p>
               </div>
             </button>
           </div>
 
           {/* Right Header Controls */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Search Pill */}
             <SpringButton
               onClick={() => {
@@ -241,20 +294,34 @@ export default function App() {
                 setSearchOpen(true);
               }}
               aria-label="Search lessons, grades, or skills"
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2 text-xs font-semibold text-[var(--muted)] hover:border-[#0d7377]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-2.5 sm:px-3.5 py-2 text-xs font-semibold text-[var(--muted)] hover:border-[#0d7377]"
             >
               <Search className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Search skills, grades...</span>
+              <span className="hidden md:inline">Search KG1–G9...</span>
             </SpringButton>
 
-            {/* Select Class Pill (matches uploaded screenshot crisp pill!) */}
+            {/* Select Class Pill */}
             <SpringButton
               onClick={() => setSelectClassOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#8f1d21] px-3.5 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-[#731518]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#8f1d21] px-2.5 sm:px-3.5 py-2 text-xs font-extrabold text-white shadow-sm hover:bg-[#731518]"
             >
               <GraduationCap className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Select Class</span>
-              <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px]">G{activeGrade}</span>
+              <span className="hidden sm:inline">Class</span>
+              <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px]">{gradeShort(activeGrade)}</span>
+            </SpringButton>
+
+            {/* Admin Panel Pill */}
+            <SpringButton
+              onClick={() => handleSelectTab('admin')}
+              title="Open Live Admin Upload Panel"
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3.5 py-2 text-xs font-extrabold shadow-sm ${
+                inWorkspace && activeTab === 'admin'
+                  ? 'bg-[#0d7377] text-white'
+                  : 'border border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-200 hover:bg-emerald-100'
+              }`}
+            >
+              <UploadCloud className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">Admin Upload</span>
             </SpringButton>
 
             {/* Arabic Hints Toggle */}
@@ -275,13 +342,13 @@ export default function App() {
             <SpringButton
               onClick={() => setNotesOpen(true)}
               aria-label="Quick Study Notes"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] hover:border-[#0d7377]"
+              className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] hover:border-[#0d7377]"
             >
               <NotebookPen className="h-4 w-4" />
             </SpringButton>
 
             {/* Notifications */}
-            <div className="relative">
+            <div className="relative hidden sm:block">
               <SpringButton
                 onClick={() => {
                   setNotifOpen((o) => !o);
@@ -299,39 +366,31 @@ export default function App() {
               {notifOpen && (
                 <div className="absolute right-0 mt-2 w-72 rounded-2xl card-elevated p-4 z-50 space-y-2.5">
                   <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
-                    <span className="text-xs font-extrabold">Notifications</span>
+                    <span className="text-xs font-extrabold">Live Portal Status</span>
                     <button type="button" onClick={() => setNotifOpen(false)} className="text-xs font-bold text-[#0d7377]">
                       Close
                     </button>
                   </div>
                   <div className="rounded-xl bg-[var(--surface-soft)] p-2.5 text-xs">
-                    <p className="font-extrabold">📊 Progress: {overallProgress}% Mastery</p>
+                    <p className="font-extrabold">📊 {gradeLabel(activeGrade)}: {overallProgress}% Mastery</p>
                     <p className="text-[var(--muted)]">{profile.total_stars} Golden Stars • {profile.streak_days}d Streak</p>
                   </div>
                   <div className="rounded-xl bg-[var(--surface-soft)] p-2.5 text-xs">
-                    <p className="font-extrabold">🎬 Cambridge Videos Ready</p>
-                    <p className="text-[var(--muted)]">Watch Grade {activeGrade} videos & jump straight to SmartScore practice!</p>
+                    <p className="font-extrabold">☁️ Live Supabase Sync Active</p>
+                    <p className="text-[var(--muted)]">Admin uploads, audio &amp; progress sync across mobile &amp; desktop!</p>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Stars & Streak Pills */}
+            {/* Stars Pill */}
             <SpringButton
-              onClick={() => {
-                setInWorkspace(true);
-                setActiveTab('analytics');
-              }}
+              onClick={() => handleSelectTab('analytics')}
               className="hidden sm:inline-flex items-center gap-1 rounded-xl bg-amber-100 dark:bg-amber-900/40 px-2.5 py-2 text-xs font-extrabold text-amber-800 dark:text-amber-200"
             >
               <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
               <SpringNumber value={profile.total_stars || 0} />
             </SpringButton>
-
-            <span className="hidden md:inline-flex items-center gap-1 rounded-xl bg-rose-50 dark:bg-rose-900/30 border border-rose-200 dark:border-rose-800 px-2.5 py-2 text-xs font-extrabold text-rose-700 dark:text-rose-200">
-              <Flame className="h-3.5 w-3.5" />
-              {profile.streak_days || 5}d
-            </span>
 
             {/* Theme Mode */}
             <SpringButton
@@ -346,7 +405,7 @@ export default function App() {
             <SpringButton
               onClick={() => togglePref('audio_enabled', !audioEnabled)}
               aria-label="Toggle voice audio"
-              className={`flex h-9 w-9 items-center justify-center rounded-xl border ${
+              className={`hidden sm:flex h-9 w-9 items-center justify-center rounded-xl border ${
                 audioEnabled
                   ? 'border-teal-300 bg-teal-50 dark:bg-teal-900/40 text-[#0d7377] dark:text-teal-200'
                   : 'border-[var(--border)] text-[var(--muted)]'
@@ -367,35 +426,32 @@ export default function App() {
             onEnterGrade={(g, tab) => switchGrade(g, tab)}
             onOpenSelectClass={() => setSelectClassOpen(true)}
             onQuickJumpTab={(tab) => switchGrade(activeGrade, tab)}
+            onOpenAdmin={() => switchGrade(activeGrade, 'admin')}
             onSpeak={(txt) => speakText(txt, { enabled: audioEnabled })}
           />
         </main>
       ) : (
-        <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-5 px-4 py-5 sm:px-6">
+        <div className="mx-auto flex w-full max-w-[1440px] flex-1 gap-5 px-3.5 py-4 sm:px-6 sm:py-5">
           {/* Left Navigation Sidebar (Desktop) */}
-          <aside className="hidden lg:flex w-64 shrink-0 flex-col gap-4 rounded-3xl card-elevated p-4 self-start sticky top-20">
+          <aside className="hidden lg:flex w-64 shrink-0 flex-col gap-3.5 rounded-3xl card-elevated p-4 self-start sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto">
             <div className="flex items-center gap-3 pb-2 border-b border-[var(--border)]">
               <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 border border-[var(--border)]">
-                <img
-                  src="/images/ips-logo.png"
-                  alt="IPS Crest"
-                  className="h-full w-full object-contain"
-                />
+                <img src="/images/ips-logo.png" alt="IPS Crest" className="h-full w-full object-contain" />
                 <span className="absolute -bottom-1 -right-1 text-xs" title="Equipped Outfit">
                   {OUTFIT_EMOJI[profile.active_outfit] || '🧢'}
                 </span>
               </div>
-              <div>
-                <p className="font-serif-display text-sm font-bold leading-tight">International Pioneers School</p>
-                <p className="text-[11px] font-bold text-[#8f1d21] dark:text-amber-300">
-                  Grade {activeGrade} • {curriculum?.cefr}
+              <div className="min-w-0">
+                <p className="font-serif-display text-sm font-bold leading-tight truncate">International Pioneers</p>
+                <p className="text-[11px] font-bold text-[#8f1d21] dark:text-amber-300 truncate">
+                  {gradeLabel(activeGrade)} • {curriculum?.cefr}
                 </p>
               </div>
             </div>
 
             <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3 space-y-2">
               <div className="flex justify-between text-xs font-extrabold">
-                <span>Grade Mastery</span>
+                <span>Class Mastery</span>
                 <span className="text-[#0d7377] dark:text-teal-300">{overallProgress}%</span>
               </div>
               <SpringProgressBar percent={overallProgress} barClass="bg-[#0d7377]" />
@@ -405,7 +461,7 @@ export default function App() {
               </div>
             </div>
 
-            {['LEARNING MODULES', 'CAMBRIDGE STUDIOS'].map((groupName) => (
+            {TAB_GROUPS.map((groupName) => (
               <div key={groupName} className="space-y-1">
                 <p className="px-2 text-[10px] font-extrabold uppercase tracking-widest text-[#8f1d21] dark:text-amber-300">
                   {groupName}
@@ -418,7 +474,7 @@ export default function App() {
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-xs font-bold transition ${
+                      className={`flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-xs font-bold transition ${
                         active
                           ? 'bg-[#132645] text-white shadow-sm'
                           : 'text-[var(--ink)] hover:bg-[var(--surface-soft)]'
@@ -436,10 +492,10 @@ export default function App() {
               onClick={() => setSelectClassOpen(true)}
               className="mt-1 w-full rounded-2xl border border-[#0d7377] bg-teal-50/70 dark:bg-teal-950/40 py-2.5 text-xs font-extrabold text-[#0d7377] dark:text-teal-200"
             >
-              Switch Grade (1–9)
+              Switch Class (KG1–G9)
             </SpringButton>
 
-            {/* Study Helpers section matching learning-app-tau-seven */}
+            {/* Study Helpers section */}
             <div className="border-t border-[var(--border)] pt-3 space-y-1.5">
               <p className="px-2 text-[10px] font-extrabold uppercase tracking-widest text-[var(--muted)]">
                 STUDY HELPERS
@@ -476,8 +532,8 @@ export default function App() {
           </aside>
 
           {/* Main Workspace Area */}
-          <main className="flex-1 min-w-0 space-y-5">
-            {/* Mobile / Tablet Horizontal Tab Rail */}
+          <main className="flex-1 min-w-0 space-y-4 sm:space-y-5">
+            {/* Mobile / Tablet Horizontal Scrollable All-Tab Pill Rail */}
             <div className="flex lg:hidden gap-2 overflow-x-auto no-scrollbar pb-1">
               {TABS.map((tab) => {
                 const Icon = tab.icon;
@@ -489,7 +545,7 @@ export default function App() {
                     onClick={() => setActiveTab(tab.id)}
                     className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold ${
                       active
-                        ? 'border-[#132645] bg-[#132645] text-white'
+                        ? 'border-[#132645] bg-[#132645] text-white shadow-sm'
                         : 'border-[var(--border)] bg-[var(--surface)]'
                     }`}
                   >
@@ -503,8 +559,8 @@ export default function App() {
             {/* Mascot Guide Banner */}
             <div className="flex items-center justify-between gap-3 rounded-2xl card-elevated px-4 py-3 border-l-4 border-l-[#132645]">
               <div className="flex items-center gap-3 min-w-0">
-                <SalemMascot outfit={profile.active_outfit} size={44} />
-                <p className="text-xs sm:text-sm font-bold truncate">{activeTabMeta.guide}</p>
+                <SalemMascot outfit={profile.active_outfit} size={42} />
+                <p className="text-xs sm:text-sm font-bold leading-snug line-clamp-2">{activeTabMeta.guide}</p>
               </div>
               <SpringButton
                 onClick={() => speakText(activeTabMeta.guide, { enabled: audioEnabled })}
@@ -571,10 +627,22 @@ export default function App() {
                     onAwardSaved={(nextState) => setStudentState(nextState)}
                   />
                 )}
-                {activeTab === 'english' && (
+                {isLanguageCoreTab && (
                   <EnglishStudioTab
                     curriculum={curriculum}
                     activeGrade={activeGrade}
+                    initialSubTab={activeTab}
+                    arabicHints={arabicHints}
+                    audioEnabled={audioEnabled}
+                    onSubTabChange={(m) => setActiveTab(m)}
+                    onAwardSaved={(nextState) => setStudentState(nextState)}
+                  />
+                )}
+                {isComputingArtTab && (
+                  <ComputingArtTab
+                    curriculum={curriculum}
+                    activeGrade={activeGrade}
+                    initialMode={activeTab}
                     arabicHints={arabicHints}
                     audioEnabled={audioEnabled}
                     onAwardSaved={(nextState) => setStudentState(nextState)}
@@ -589,13 +657,87 @@ export default function App() {
                     onStateUpdated={(nextState) => setStudentState(nextState)}
                   />
                 )}
+                {activeTab === 'admin' && (
+                  <AdminPanelTab
+                    gradesOverview={gradesOverview}
+                    activeGrade={activeGrade}
+                    curriculum={curriculum}
+                    onContentChanged={refreshCurrentGradeCurriculum}
+                  />
+                )}
               </SpringTabPanel>
             </div>
           </main>
         </div>
       )}
 
-      {/* Select Class Modal (Uploaded Screenshot UI) */}
+      {/* Responsive Mobile Navigation Drawer */}
+      <SpringModal isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} maxWidth="max-w-sm">
+        <div className="bg-[var(--surface)] p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+          <div className="flex items-center justify-between border-b border-[var(--border)] pb-3">
+            <div className="flex items-center gap-2.5">
+              <img src="/images/ips-logo.png" alt="IPS" className="h-9 w-9 rounded-full bg-white p-0.5" />
+              <div>
+                <p className="font-serif-display text-sm font-bold">IPS Navigation</p>
+                <p className="text-[11px] font-bold text-[#0d7377]">{gradeLabel(activeGrade)} • ⭐ {profile.total_stars}</p>
+              </div>
+            </div>
+            <button type="button" onClick={() => setMobileMenuOpen(false)} className="rounded-lg p-1.5 bg-[var(--surface-soft)]">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {TAB_GROUPS.map((groupName) => (
+            <div key={groupName} className="space-y-1">
+              <p className="text-[10px] font-extrabold uppercase tracking-widest text-[#8f1d21] dark:text-amber-300">
+                {groupName}
+              </p>
+              <div className="grid grid-cols-2 gap-1.5">
+                {TABS.filter((t) => t.group === groupName).map((tab) => {
+                  const Icon = tab.icon;
+                  const active = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => handleSelectTab(tab.id)}
+                      className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-xs font-bold ${
+                        active ? 'border-[#132645] bg-[#132645] text-white' : 'border-[var(--border)] bg-[var(--surface-soft)]'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+
+          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border)]">
+            <SpringButton
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setSelectClassOpen(true);
+              }}
+              className="rounded-xl bg-[#0d7377] py-2.5 text-xs font-extrabold text-white"
+            >
+              Switch Class
+            </SpringButton>
+            <SpringButton
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setNotesOpen(true);
+              }}
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] py-2.5 text-xs font-bold"
+            >
+              📝 Study Notes
+            </SpringButton>
+          </div>
+        </div>
+      </SpringModal>
+
+      {/* Select Class Modal */}
       <SelectClassModal
         isOpen={selectClassOpen}
         onClose={() => setSelectClassOpen(false)}
@@ -616,7 +758,7 @@ export default function App() {
               autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search grades (1–9), skills, video tutorials..."
+              placeholder="Search KG1, KG2, Grades 1–9, skills, tutorials..."
               className="flex-1 bg-transparent text-sm font-semibold outline-none"
             />
             <button type="button" onClick={() => setSearchOpen(false)} className="rounded-lg p-1 hover:bg-slate-100">
@@ -650,7 +792,7 @@ export default function App() {
       <SpringModal isOpen={notesOpen} onClose={() => setNotesOpen(false)} maxWidth="max-w-md">
         <div className="bg-[var(--surface)] p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-serif-display text-lg font-bold">📝 Grade {activeGrade} Study Notes</h3>
+            <h3 className="font-serif-display text-lg font-bold">📝 {gradeLabel(activeGrade)} Study Notes</h3>
             <button type="button" onClick={() => setNotesOpen(false)} className="rounded-lg p-1">
               <X className="h-4 w-4" />
             </button>
@@ -661,10 +803,10 @@ export default function App() {
             rows={6}
             value={noteDraft}
             onChange={(e) => handleSaveNote(e.target.value)}
-            placeholder="Write formulas, reminders, or new English/Science words here..."
+            placeholder="Write formulas, reminders, or new English/Science/Computing words here..."
             className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 text-sm outline-none focus:border-[#0d7377]"
           />
-          <p className="text-[11px] font-bold text-[#0d7377]">✓ Auto-saved to backend API</p>
+          <p className="text-[11px] font-bold text-[#0d7377]">✓ Synced live to Supabase Database</p>
         </div>
       </SpringModal>
     </div>

@@ -1,6 +1,7 @@
 import express from 'express';
-import { isSupabaseConfigured } from '../config/supabase.js';
+import { isSupabaseConfigured, supabase } from '../config/supabase.js';
 import {
+  coerceGrade,
   getGradesOverview,
   getGradeCurriculum,
   getSkillPracticeBundle,
@@ -17,45 +18,237 @@ import {
   recordGameResult,
   saveStudyNote,
   awardBonusStars,
-  resetStudentProgress
+  resetStudentProgress,
+  createSignedUploadUrl,
+  uploadBase64Asset,
+  listLiveUploads,
+  createLearningResource,
+  createCustomQuestion,
+  createCustomEnglishItem,
+  createCustomStudioItem,
+  createCustomSkill,
+  deleteAdminItem
 } from '../services/storageService.js';
 
 const router = express.Router();
 
-router.get('/health', async (_req, res) => {
-  const state = await getStudentState();
-  res.json({
-    ok: true,
-    service: 'cambridge-pioneers-api',
-    supabaseConfigured: isSupabaseConfigured,
-    storageMode: state.storageMode,
-    timestamp: new Date().toISOString()
+const asyncHandler = (fn) => (req, res, next) =>
+  Promise.resolve(fn(req, res, next)).catch((err) => {
+    console.error('API Error:', err.message);
+    res.status(400).json({ error: err.message || 'Server error' });
   });
-});
+
+router.get(
+  '/health',
+  asyncHandler(async (_req, res) => {
+    const state = await getStudentState();
+    res.json({
+      ok: true,
+      service: 'cambridge-pioneers-api',
+      supabaseConfigured: isSupabaseConfigured,
+      storageMode: state.storageMode,
+      timestamp: new Date().toISOString()
+    });
+  })
+);
 
 router.get('/curriculum', (_req, res) => {
   res.json({
-    curriculumName: 'Cambridge Primary & Lower Secondary (Grades 1–9)',
+    curriculumName: 'Cambridge Early Years, Primary & Lower Secondary (KG 1 – Grade 9)',
     grades: getGradesOverview()
   });
 });
 
-router.get('/curriculum/:grade', (req, res) => {
-  const gradeNum = Number(req.params.grade);
-  if (Number.isNaN(gradeNum) || gradeNum < 1 || gradeNum > 9) {
-    return res.status(400).json({ error: 'Grade must be between 1 and 9.' });
-  }
-  res.json(getGradeCurriculum(gradeNum));
-});
+router.get(
+  '/curriculum/:grade',
+  asyncHandler(async (req, res) => {
+    const raw = String(req.params.grade).trim().toUpperCase();
+    const isValid =
+      raw === 'KG1' ||
+      raw === 'KG2' ||
+      raw === '-1' ||
+      raw === '0' ||
+      (!Number.isNaN(Number(raw)) && Number(raw) >= -1 && Number(raw) <= 9);
 
-router.get('/skills/:skillId/questions', (req, res) => {
-  const count = Math.min(20, Math.max(1, Number(req.query.count) || 10));
-  const bundle = getSkillPracticeBundle(req.params.skillId, count);
-  if (!bundle) {
-    return res.status(404).json({ error: 'Skill not found' });
-  }
-  res.json(bundle);
-});
+    if (!isValid) {
+      return res.status(400).json({ error: 'Grade must be KG1, KG2, or between 1 and 9.' });
+    }
+
+    const cleanGrade = coerceGrade(raw, 4);
+    const base = getGradeCurriculum(cleanGrade);
+    const uploads = await listLiveUploads({ grade: cleanGrade });
+
+    // Merge teacher-created custom skills into a topic if present
+    const topics = [...(base.topics || [])];
+    if (uploads.customSkills.length > 0) {
+      topics.push({
+        id: `teacher-skills-g${cleanGrade}`,
+        grade: cleanGrade,
+        subject: 'math',
+        letter: '★',
+        title: 'Teacher Uploaded Video & Skill Lessons',
+        cambridgeStrand: 'IPS Live Admin Additions (Supabase)',
+        skills: uploads.customSkills.map((sk, idx) => ({
+          id: sk.id,
+          code: sk.skill_code,
+          grade: sk.grade,
+          topicId: sk.topic_id,
+          subject: sk.subject,
+          title: sk.title,
+          cambridgeCode: `IPS.${idx + 1}`,
+          videoTitle: sk.video_title,
+          videoUrl: sk.video_url,
+          videoDurationSec: sk.video_duration_sec || 30,
+          checkpointSec: sk.checkpoint_sec || 15,
+          scene: 'numberLine',
+          subtitleSteps: [
+            { time: 0, text: `Teacher Lesson: ${sk.video_title}` },
+            { time: 10, text: sk.example_json?.solutionSteps?.[0] || 'Follow the uploaded lesson steps carefully.' },
+            { time: 20, text: 'Practice your new questions to earn SmartScore stars!' }
+          ],
+          checkpoint: {
+            question: `Ready to practice "${sk.title}"?`,
+            choices: ['Yes, start practicing!', 'Review steps again'],
+            answer: 'Yes, start practicing!',
+            explanation: 'Awesome focus — jump into Skill Practice next!'
+          },
+          keywords: sk.keywords_json || [],
+          example: sk.example_json || { question: sk.title, solutionSteps: [] },
+          isCustom: true
+        }))
+      });
+    }
+
+    // Merge custom quiz questions (include_in_quiz)
+    const extraQuizQuestions = (uploads.questions || [])
+      .filter((q) => q.include_in_quiz && Array.isArray(q.choices_json) && q.choices_json.length >= 2)
+      .map((q) => ({
+        id: `cq-${q.id}`,
+        strand: `Teacher Upload • ${String(q.subject || 'math').toUpperCase()}`,
+        prompt: q.prompt,
+        choices: q.choices_json,
+        answer: q.answer,
+        hint: q.hint || 'Uploaded by your IPS teacher.',
+        explanation: q.explanation || `Answer: ${q.answer}`
+      }));
+
+    // Merge custom Science / Computing / Art items into respective modules
+    const mergeStudio = (moduleObj, subj) => {
+      const extras = (uploads.studioItems || [])
+        .filter((item) => (item.subject || 'science') === subj)
+        .map((item) => ({
+          id: `custom-${subj}-${item.id}`,
+          strand: item.strand,
+          cambridgeCode: item.cambridge_code || 'IPS Upload',
+          icon: item.icon || '📘',
+          title: item.title,
+          summary: item.summary,
+          experimentTitle: item.experiment_title,
+          experimentControls: item.controls_json || [],
+          factHint: item.fact_hint || '',
+          arabicHint: item.fact_hint || '',
+          mediaUrl: item.media_url,
+          isCustom: true,
+          check: {
+            question: item.check_question,
+            choices: item.check_choices_json || [],
+            answer: item.check_answer,
+            explanation: item.check_explanation
+          }
+        }));
+      return {
+        ...moduleObj,
+        strands: [...(moduleObj?.strands || []), ...extras]
+      };
+    };
+
+    res.json({
+      ...base,
+      topics,
+      science: mergeStudio(base.science, 'science'),
+      computing: mergeStudio(base.computing, 'computing'),
+      art: mergeStudio(base.art, 'art'),
+      checkpointQuiz: [...extraQuizQuestions, ...(base.checkpointQuiz || [])].slice(0, 8),
+      uploadedResources: uploads.resources,
+      uploadedEnglishItems: uploads.englishItems,
+      uploadedQuestions: uploads.questions
+    });
+  })
+);
+
+router.get(
+  '/skills/:skillId/questions',
+  asyncHandler(async (req, res) => {
+    const count = Math.min(20, Math.max(1, Number(req.query.count) || 10));
+    const found = findSkillById(req.params.skillId);
+
+    // Fetch live admin custom questions for this skill from Supabase
+    const { data: customRows } = await supabase
+      .from('custom_questions')
+      .select('*')
+      .eq('skill_id', req.params.skillId)
+      .order('created_at', { ascending: false });
+
+    const customQuestions = (customRows || []).map((q) => ({
+      id: `cq-${q.id}`,
+      type: q.question_type || 'choice',
+      prompt: q.prompt,
+      choices: Array.isArray(q.choices_json) ? q.choices_json : [],
+      answer: q.answer,
+      explanation: q.explanation || `The correct answer is ${q.answer}.`,
+      isCustom: true
+    }));
+
+    if (found) {
+      const bundle = getSkillPracticeBundle(req.params.skillId, count);
+      return res.json({
+        ...bundle,
+        questions: [...customQuestions, ...bundle.questions]
+      });
+    }
+
+    // Check if skillId is a teacher-uploaded custom skill in learning_skills
+    const { data: customSkill } = await supabase
+      .from('learning_skills')
+      .select('*')
+      .eq('id', req.params.skillId)
+      .maybeSingle();
+
+    if (!customSkill) {
+      return res.status(404).json({ error: 'Skill not found' });
+    }
+
+    const fallbackQuestion = customQuestions.length
+      ? customQuestions
+      : [
+          {
+            id: `csq-${customSkill.id}`,
+            type: 'choice',
+            prompt: `Have you reviewed "${customSkill.title}" carefully?`,
+            choices: ['Yes, ready for checkpoint!', 'Need a hint first'],
+            answer: 'Yes, ready for checkpoint!',
+            explanation: customSkill.example_json?.solutionSteps?.[0] || 'Keep building mastery!'
+          }
+        ];
+
+    return res.json({
+      skill: {
+        id: customSkill.id,
+        code: customSkill.skill_code,
+        grade: customSkill.grade,
+        title: customSkill.title,
+        cambridgeCode: 'IPS Custom',
+        videoTitle: customSkill.video_title,
+        videoDurationSec: customSkill.video_duration_sec || 30,
+        example: customSkill.example_json || {},
+        keywords: customSkill.keywords_json || []
+      },
+      topicTitle: 'Teacher Uploaded Skills',
+      gradeLabel: `Grade ${customSkill.grade}`,
+      questions: fallbackQuestion
+    });
+  })
+);
 
 router.get('/skills/:skillId/question/:index', (req, res) => {
   const found = findSkillById(req.params.skillId);
@@ -76,90 +269,201 @@ router.get('/search', (req, res) => {
   });
 });
 
-router.get('/student', async (_req, res) => {
-  const state = await getStudentState();
-  res.json(state);
-});
+router.get(
+  '/student',
+  asyncHandler(async (_req, res) => {
+    const state = await getStudentState();
+    res.json(state);
+  })
+);
 
-router.patch('/student/preferences', async (req, res) => {
-  const profile = await updateStudentPreferences(req.body || {});
-  res.json({ profile });
-});
+router.patch(
+  '/student/preferences',
+  asyncHandler(async (req, res) => {
+    const profile = await updateStudentPreferences(req.body || {});
+    res.json({ profile });
+  })
+);
 
-router.post('/practice/submit', async (req, res) => {
-  const { skillId, userAnswer, expectedAnswer, isCorrect: clientFlag, timeDeltaSec } = req.body || {};
-  if (!skillId) {
-    return res.status(400).json({ error: 'skillId is required' });
-  }
+router.post(
+  '/practice/submit',
+  asyncHandler(async (req, res) => {
+    const { skillId, userAnswer, expectedAnswer, isCorrect: clientFlag, timeDeltaSec } = req.body || {};
+    if (!skillId) {
+      return res.status(400).json({ error: 'skillId is required' });
+    }
 
-  let isCorrect = Boolean(clientFlag);
-  if (expectedAnswer !== undefined && userAnswer !== undefined) {
-    const norm = (v) => String(v).trim().toLowerCase().replace(/\s+/g, '');
-    isCorrect = norm(userAnswer) === norm(expectedAnswer);
-  }
+    let isCorrect = Boolean(clientFlag);
+    if (expectedAnswer !== undefined && userAnswer !== undefined) {
+      const norm = (v) => String(v).trim().toLowerCase().replace(/\s+/g, '');
+      isCorrect = norm(userAnswer) === norm(expectedAnswer);
+    }
 
-  const result = await recordPracticeSubmission({
-    skillId,
-    isCorrect,
-    timeDeltaSec
-  });
-  res.json({
-    isCorrect,
-    ...result
-  });
-});
+    const result = await recordPracticeSubmission({
+      skillId,
+      isCorrect,
+      timeDeltaSec
+    });
+    res.json({
+      isCorrect,
+      ...result
+    });
+  })
+);
 
-router.post('/videos/:skillId/complete', async (req, res) => {
-  const { bonusStars } = req.body || {};
-  const result = await markVideoCompleted({
-    skillId: req.params.skillId,
-    bonusStars: Number(bonusStars) || 2
-  });
-  res.json(result);
-});
+router.post(
+  '/videos/:skillId/complete',
+  asyncHandler(async (req, res) => {
+    const { bonusStars } = req.body || {};
+    const result = await markVideoCompleted({
+      skillId: req.params.skillId,
+      bonusStars: Number(bonusStars) || 2
+    });
+    res.json(result);
+  })
+);
 
-router.post('/quizzes/submit', async (req, res) => {
-  const { grade, subject, score, totalQuestions, details } = req.body || {};
-  const result = await recordQuizAttempt({
-    grade: Number(grade) || 4,
-    subject: subject || 'math',
-    score: Number(score) || 0,
-    totalQuestions: Number(totalQuestions) || 5,
-    details: Array.isArray(details) ? details : []
-  });
-  res.json(result);
-});
+router.post(
+  '/quizzes/submit',
+  asyncHandler(async (req, res) => {
+    const { grade, subject, score, totalQuestions, details } = req.body || {};
+    const result = await recordQuizAttempt({
+      grade: coerceGrade(grade, 4),
+      subject: subject || 'math',
+      score: Number(score) || 0,
+      totalQuestions: Number(totalQuestions) || 5,
+      details: Array.isArray(details) ? details : []
+    });
+    res.json(result);
+  })
+);
 
-router.post('/games/submit', async (req, res) => {
-  const { gameId, grade, score, starsEarned } = req.body || {};
-  const result = await recordGameResult({
-    gameId: gameId || 'word-bubbles',
-    grade: Number(grade) || 4,
-    score: Number(score) || 0,
-    starsEarned: Number(starsEarned) || 2
-  });
-  res.json(result);
-});
+router.post(
+  '/games/submit',
+  asyncHandler(async (req, res) => {
+    const { gameId, grade, score, starsEarned } = req.body || {};
+    const result = await recordGameResult({
+      gameId: gameId || 'word-bubbles',
+      grade: coerceGrade(grade, 4),
+      score: Number(score) || 0,
+      starsEarned: Number(starsEarned) || 2
+    });
+    res.json(result);
+  })
+);
 
-router.post('/activity/star', async (req, res) => {
-  const { stars, activityKey } = req.body || {};
-  const result = await awardBonusStars({
-    stars: Math.min(5, Math.max(1, Number(stars) || 2)),
-    activityKey
-  });
-  res.json(result);
-});
+router.post(
+  '/activity/star',
+  asyncHandler(async (req, res) => {
+    const { stars, activityKey } = req.body || {};
+    const result = await awardBonusStars({
+      stars: Math.min(5, Math.max(1, Number(stars) || 2)),
+      activityKey
+    });
+    res.json(result);
+  })
+);
 
-router.put('/notes/:grade', async (req, res) => {
-  const grade = Number(req.params.grade) || 4;
-  const { content } = req.body || {};
-  const result = await saveStudyNote({ grade, content });
-  res.json(result);
-});
+router.put(
+  '/notes/:grade',
+  asyncHandler(async (req, res) => {
+    const grade = coerceGrade(req.params.grade, 4);
+    const { content } = req.body || {};
+    const result = await saveStudyNote({ grade, content });
+    res.json(result);
+  })
+);
 
-router.post('/student/reset', async (_req, res) => {
-  const state = await resetStudentProgress();
-  res.json({ state });
-});
+router.post(
+  '/student/reset',
+  asyncHandler(async (_req, res) => {
+    const state = await resetStudentProgress();
+    res.json({ state });
+  })
+);
+
+// =========================================================================
+// LIVE SUPABASE ADMIN UPLOAD ROUTES
+// =========================================================================
+
+router.get(
+  '/admin/uploads',
+  asyncHandler(async (req, res) => {
+    const data = await listLiveUploads({ grade: req.query.grade });
+    res.json(data);
+  })
+);
+
+router.post(
+  '/admin/upload-url',
+  asyncHandler(async (req, res) => {
+    const { fileName, folder } = req.body || {};
+    const signed = await createSignedUploadUrl({ fileName, folder: folder || 'learning-materials' });
+    res.json(signed);
+  })
+);
+
+router.post(
+  '/admin/upload-file',
+  asyncHandler(async (req, res) => {
+    const { fileName, mimeType, base64Data, folder } = req.body || {};
+    if (!base64Data) return res.status(400).json({ error: 'base64Data is required' });
+    const uploaded = await uploadBase64Asset({
+      fileName,
+      mimeType,
+      base64Data,
+      folder: folder || 'learning-materials'
+    });
+    res.json(uploaded);
+  })
+);
+
+router.post(
+  '/admin/resources',
+  asyncHandler(async (req, res) => {
+    const created = await createLearningResource(req.body || {});
+    res.json({ item: created });
+  })
+);
+
+router.post(
+  '/admin/questions',
+  asyncHandler(async (req, res) => {
+    const created = await createCustomQuestion(req.body || {});
+    res.json({ item: created });
+  })
+);
+
+router.post(
+  '/admin/english',
+  asyncHandler(async (req, res) => {
+    const created = await createCustomEnglishItem(req.body || {});
+    res.json({ item: created });
+  })
+);
+
+router.post(
+  '/admin/studio',
+  asyncHandler(async (req, res) => {
+    const created = await createCustomStudioItem(req.body || {});
+    res.json({ item: created });
+  })
+);
+
+router.post(
+  '/admin/skills',
+  asyncHandler(async (req, res) => {
+    const created = await createCustomSkill(req.body || {});
+    res.json({ item: created });
+  })
+);
+
+router.delete(
+  '/admin/uploads/:kind/:id',
+  asyncHandler(async (req, res) => {
+    const out = await deleteAdminItem({ kind: req.params.kind, id: req.params.id });
+    res.json(out);
+  })
+);
 
 export default router;

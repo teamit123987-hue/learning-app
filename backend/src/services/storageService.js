@@ -1,89 +1,35 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import { supabase, isSupabaseConfigured } from '../config/supabase.js';
 import { calculateNextSmartScore } from './smartScoreEngine.js';
-import { findSkillById } from '../data/cambridgeCurriculum.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const LOCAL_STORE_PATH = process.env.VERCEL
-  ? '/tmp/cambridge-local-store.json'
-  : path.resolve(__dirname, '../../data/local-store.json');
+import { coerceGrade, findSkillById, formatGradeLabel } from '../data/cambridgeCurriculum.js';
 
 const DEFAULT_STUDENT_ID = 'demo-scholar';
+const STORAGE_BUCKET = 'learning-assets';
 
-function createDefaultStore() {
+function requireSupabase() {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Live Supabase configuration is required (no local storage mode allowed).');
+  }
+}
+
+function createDefaultProfile(studentId = DEFAULT_STUDENT_ID) {
   return {
-    profiles: {
-      [DEFAULT_STUDENT_ID]: {
-        id: DEFAULT_STUDENT_ID,
-        display_name: 'Young Scholar',
-        school_name: 'International Pioneers School',
-        active_grade: 4,
-        total_stars: 8,
-        streak_days: 5,
-        active_outfit: 'classic_kuma',
-        theme_mode: 'light',
-        arabic_hints: true,
-        audio_enabled: true
-      }
-    },
-    skillProgress: {
-      'cm4-c1': {
-        skill_id: 'cm4-c1',
-        smart_score: 36,
-        best_smart_score: 36,
-        questions_answered: 3,
-        correct_answers: 3,
-        time_elapsed_sec: 42,
-        video_completed: false,
-        streak: 3,
-        last_practiced_at: new Date().toISOString()
-      }
-    },
-    quizAttempts: [],
-    gameScores: [],
-    studyNotes: {
-      4: 'Cambridge Grade 4 Notes:\n• Equivalent fractions: multiply numerator & denominator by the same number.\n• Area = Length × Width; Perimeter = distance around all sides.'
-    },
-    earnedAwards: [
-      { award_code: 'first_steps', title: 'Cambridge Explorer', unlocked_at: new Date().toISOString() },
-      { award_code: 'streak_5', title: '5-Day Study Streak', unlocked_at: new Date().toISOString() }
-    ],
-    scienceChecks: {},
-    englishChecks: {}
+    id: studentId,
+    display_name: 'Young Scholar',
+    school_name: 'International Pioneers School',
+    active_grade: 4,
+    total_stars: 8,
+    streak_days: 5,
+    active_outfit: 'classic_kuma',
+    theme_mode: 'light',
+    arabic_hints: true,
+    audio_enabled: true
   };
-}
-
-function readLocalStore() {
-  try {
-    const dir = path.dirname(LOCAL_STORE_PATH);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    if (!fs.existsSync(LOCAL_STORE_PATH)) {
-      const fresh = createDefaultStore();
-      fs.writeFileSync(LOCAL_STORE_PATH, JSON.stringify(fresh, null, 2), 'utf8');
-      return fresh;
-    }
-    return JSON.parse(fs.readFileSync(LOCAL_STORE_PATH, 'utf8'));
-  } catch {
-    return createDefaultStore();
-  }
-}
-
-function writeLocalStore(data) {
-  try {
-    const dir = path.dirname(LOCAL_STORE_PATH);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(LOCAL_STORE_PATH, JSON.stringify(data, null, 2), 'utf8');
-  } catch {
-    // Non-fatal in read-only environments
-  }
 }
 
 function computeUnlockedAwards(profile, skillProgressMap, quizAttempts) {
   const newAwards = [];
   const totalStars = profile.total_stars || 0;
-  const scores = Object.values(skillProgressMap);
+  const scores = Object.values(skillProgressMap || {});
 
   if (totalStars >= 10) newAwards.push({ award_code: 'stars_10', title: '10 Golden Stars Club' });
   if (totalStars >= 20) newAwards.push({ award_code: 'stars_20', title: '20 Golden Stars Champion' });
@@ -102,9 +48,26 @@ function computeUnlockedAwards(profile, skillProgressMap, quizAttempts) {
   return newAwards;
 }
 
+export async function ensureStorageBucket() {
+  requireSupabase();
+  const { data: buckets, error: listErr } = await supabase.storage.listBuckets();
+  if (listErr) throw listErr;
+  const exists = (buckets || []).some((b) => b.name === STORAGE_BUCKET);
+  if (!exists) {
+    const { error } = await supabase.storage.createBucket(STORAGE_BUCKET, {
+      public: true,
+      fileSizeLimit: 52428800
+    });
+    if (error && !String(error.message).toLowerCase().includes('already exists')) {
+      throw error;
+    }
+  }
+}
+
 async function ensureSupabaseCurriculumSkill(skillId) {
+  requireSupabase();
   const found = findSkillById(skillId);
-  if (!found || !supabase) return;
+  if (!found) return;
   const { skill, topic, gradeData } = found;
 
   await supabase.from('cambridge_topics').upsert(
@@ -112,7 +75,7 @@ async function ensureSupabaseCurriculumSkill(skillId) {
       id: topic.id,
       grade: gradeData.grade,
       stage_label: gradeData.stage,
-      subject: 'math',
+      subject: topic.subject || 'math',
       letter_code: topic.letter,
       title: topic.title,
       cambridge_strand: topic.cambridgeStrand
@@ -125,7 +88,7 @@ async function ensureSupabaseCurriculumSkill(skillId) {
       id: skill.id,
       topic_id: topic.id,
       grade: skill.grade,
-      subject: skill.subject,
+      subject: skill.subject || 'math',
       skill_code: skill.code,
       title: skill.title,
       video_title: skill.videoTitle,
@@ -139,72 +102,65 @@ async function ensureSupabaseCurriculumSkill(skillId) {
 }
 
 export async function getStudentState(studentId = DEFAULT_STUDENT_ID) {
-  if (isSupabaseConfigured && supabase) {
-    try {
-      let { data: profile } = await supabase
-        .from('student_profiles')
-        .select('*')
-        .eq('id', studentId)
-        .maybeSingle();
+  requireSupabase();
 
-      if (!profile) {
-        const defaultProfile = createDefaultStore().profiles[DEFAULT_STUDENT_ID];
-        const { data: inserted } = await supabase
-          .from('student_profiles')
-          .upsert(defaultProfile, { onConflict: 'id' })
-          .select()
-          .single();
-        profile = inserted || defaultProfile;
-      }
+  let { data: profile, error: profErr } = await supabase
+    .from('student_profiles')
+    .select('*')
+    .eq('id', studentId)
+    .maybeSingle();
 
-      const [progressRes, quizzesRes, gamesRes, notesRes, awardsRes] = await Promise.all([
-        supabase.from('skill_progress').select('*').eq('student_id', studentId),
-        supabase.from('quiz_attempts').select('*').eq('student_id', studentId).order('created_at', { ascending: false }).limit(20),
-        supabase.from('game_scores').select('*').eq('student_id', studentId).order('created_at', { ascending: false }).limit(20),
-        supabase.from('study_notes').select('*').eq('student_id', studentId),
-        supabase.from('earned_awards').select('*').eq('student_id', studentId)
-      ]);
+  if (profErr) throw profErr;
 
-      const skillProgress = {};
-      for (const row of progressRes.data || []) {
-        skillProgress[row.skill_id] = row;
-      }
-      const studyNotes = {};
-      for (const row of notesRes.data || []) {
-        studyNotes[row.grade] = row.content;
-      }
-
-      return {
-        storageMode: 'supabase',
-        profile,
-        skillProgress,
-        quizAttempts: quizzesRes.data || [],
-        gameScores: gamesRes.data || [],
-        studyNotes,
-        earnedAwards: awardsRes.data || [],
-        scienceChecks: {},
-        englishChecks: {}
-      };
-    } catch (err) {
-      console.warn('Supabase fallback to local preview due to error:', err.message);
-    }
+  if (!profile) {
+    const defaultProfile = createDefaultProfile(studentId);
+    const { data: inserted, error: insErr } = await supabase
+      .from('student_profiles')
+      .upsert(defaultProfile, { onConflict: 'id' })
+      .select()
+      .single();
+    if (insErr) throw insErr;
+    profile = inserted;
   }
 
-  const store = readLocalStore();
+  const [progressRes, quizzesRes, gamesRes, notesRes, awardsRes, actRes] = await Promise.all([
+    supabase.from('skill_progress').select('*').eq('student_id', studentId),
+    supabase.from('quiz_attempts').select('*').eq('student_id', studentId).order('created_at', { ascending: false }).limit(20),
+    supabase.from('game_scores').select('*').eq('student_id', studentId).order('created_at', { ascending: false }).limit(20),
+    supabase.from('study_notes').select('*').eq('student_id', studentId),
+    supabase.from('earned_awards').select('*').eq('student_id', studentId),
+    supabase.from('activity_completions').select('*').eq('student_id', studentId)
+  ]);
+
+  const skillProgress = {};
+  for (const row of progressRes.data || []) {
+    skillProgress[row.skill_id] = row;
+  }
+
+  const studyNotes = {};
+  for (const row of notesRes.data || []) {
+    studyNotes[row.grade] = row.content;
+  }
+
+  const activityChecks = {};
+  for (const row of actRes.data || []) {
+    activityChecks[row.activity_key] = true;
+  }
+
   return {
-    storageMode: 'local-preview',
-    profile: store.profiles[studentId] || store.profiles[DEFAULT_STUDENT_ID],
-    skillProgress: store.skillProgress || {},
-    quizAttempts: store.quizAttempts || [],
-    gameScores: store.gameScores || [],
-    studyNotes: store.studyNotes || {},
-    earnedAwards: store.earnedAwards || [],
-    scienceChecks: store.scienceChecks || {},
-    englishChecks: store.englishChecks || {}
+    storageMode: 'supabase',
+    profile,
+    skillProgress,
+    quizAttempts: quizzesRes.data || [],
+    gameScores: gamesRes.data || [],
+    studyNotes,
+    earnedAwards: awardsRes.data || [],
+    activityChecks
   };
 }
 
 export async function updateStudentPreferences(updates = {}, studentId = DEFAULT_STUDENT_ID) {
+  requireSupabase();
   const allowed = ['active_grade', 'theme_mode', 'arabic_hints', 'audio_enabled', 'active_outfit', 'display_name'];
   const clean = {};
   for (const key of allowed) {
@@ -212,30 +168,17 @@ export async function updateStudentPreferences(updates = {}, studentId = DEFAULT
   }
 
   if (clean.active_grade !== undefined) {
-    clean.active_grade = Math.max(1, Math.min(9, Number(clean.active_grade) || 4));
+    clean.active_grade = coerceGrade(clean.active_grade, 4);
   }
 
-  if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('student_profiles')
-        .update({ ...clean, updated_at: new Date().toISOString() })
-        .eq('id', studentId)
-        .select()
-        .single();
-      if (!error && data) return data;
-    } catch (err) {
-      console.warn('Supabase preference update fallback:', err.message);
-    }
-  }
-
-  const store = readLocalStore();
-  store.profiles[studentId] = {
-    ...(store.profiles[studentId] || createDefaultStore().profiles[DEFAULT_STUDENT_ID]),
-    ...clean
-  };
-  writeLocalStore(store);
-  return store.profiles[studentId];
+  const { data, error } = await supabase
+    .from('student_profiles')
+    .update({ ...clean, updated_at: new Date().toISOString() })
+    .eq('id', studentId)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
 }
 
 export async function recordPracticeSubmission({
@@ -244,6 +187,7 @@ export async function recordPracticeSubmission({
   timeDeltaSec = 8,
   studentId = DEFAULT_STUDENT_ID
 }) {
+  requireSupabase();
   const state = await getStudentState(studentId);
   const existing = state.skillProgress[skillId] || {
     skill_id: skillId,
@@ -284,55 +228,41 @@ export async function recordPracticeSubmission({
     state.quizAttempts
   );
 
-  if (isSupabaseConfigured && supabase) {
-    try {
-      await ensureSupabaseCurriculumSkill(skillId);
-      await supabase.from('skill_progress').upsert(
-        {
-          student_id: studentId,
-          skill_id: skillId,
-          smart_score: updatedProgress.smart_score,
-          best_smart_score: updatedProgress.best_smart_score,
-          questions_answered: updatedProgress.questions_answered,
-          correct_answers: updatedProgress.correct_answers,
-          time_elapsed_sec: updatedProgress.time_elapsed_sec,
-          video_completed: updatedProgress.video_completed,
-          last_practiced_at: updatedProgress.last_practiced_at
-        },
-        { onConflict: 'student_id,skill_id' }
-      );
-      if (starsEarned > 0) {
-        await supabase
-          .from('student_profiles')
-          .update({ total_stars: nextStars, updated_at: new Date().toISOString() })
-          .eq('id', studentId);
-      }
-      for (const aw of candidateAwards) {
-        await supabase
-          .from('earned_awards')
-          .upsert({ student_id: studentId, ...aw }, { onConflict: 'student_id,award_code' });
-      }
-      const fresh = await getStudentState(studentId);
-      return { ...calc, starsEarned, progress: updatedProgress, state: fresh };
-    } catch (err) {
-      console.warn('Supabase practice submit fallback:', err.message);
-    }
-  }
+  await ensureSupabaseCurriculumSkill(skillId);
+  const { error: upErr } = await supabase.from('skill_progress').upsert(
+    {
+      student_id: studentId,
+      skill_id: skillId,
+      smart_score: updatedProgress.smart_score,
+      best_smart_score: updatedProgress.best_smart_score,
+      questions_answered: updatedProgress.questions_answered,
+      correct_answers: updatedProgress.correct_answers,
+      time_elapsed_sec: updatedProgress.time_elapsed_sec,
+      video_completed: updatedProgress.video_completed,
+      streak: updatedProgress.streak,
+      last_practiced_at: updatedProgress.last_practiced_at
+    },
+    { onConflict: 'student_id,skill_id' }
+  );
+  if (upErr) throw upErr;
 
-  const store = readLocalStore();
-  store.skillProgress[skillId] = updatedProgress;
-  store.profiles[studentId].total_stars = nextStars;
-  for (const aw of candidateAwards) {
-    if (!store.earnedAwards.some((e) => e.award_code === aw.award_code)) {
-      store.earnedAwards.push({ ...aw, unlocked_at: new Date().toISOString() });
-    }
+  if (starsEarned > 0) {
+    await supabase
+      .from('student_profiles')
+      .update({ total_stars: nextStars, updated_at: new Date().toISOString() })
+      .eq('id', studentId);
   }
-  writeLocalStore(store);
+  for (const aw of candidateAwards) {
+    await supabase
+      .from('earned_awards')
+      .upsert({ student_id: studentId, ...aw }, { onConflict: 'student_id,award_code' });
+  }
   const fresh = await getStudentState(studentId);
   return { ...calc, starsEarned, progress: updatedProgress, state: fresh };
 }
 
 export async function markVideoCompleted({ skillId, bonusStars = 2, studentId = DEFAULT_STUDENT_ID }) {
+  requireSupabase();
   const state = await getStudentState(studentId);
   const existing = state.skillProgress[skillId] || {
     skill_id: skillId,
@@ -360,49 +290,33 @@ export async function markVideoCompleted({ skillId, bonusStars = 2, studentId = 
     state.quizAttempts
   );
 
-  if (isSupabaseConfigured && supabase) {
-    try {
-      await ensureSupabaseCurriculumSkill(skillId);
-      await supabase.from('skill_progress').upsert(
-        {
-          student_id: studentId,
-          skill_id: skillId,
-          smart_score: updated.smart_score,
-          best_smart_score: updated.best_smart_score,
-          questions_answered: updated.questions_answered,
-          correct_answers: updated.correct_answers,
-          time_elapsed_sec: updated.time_elapsed_sec,
-          video_completed: true,
-          last_practiced_at: updated.last_practiced_at
-        },
-        { onConflict: 'student_id,skill_id' }
-      );
-      if (starsEarned > 0) {
-        await supabase
-          .from('student_profiles')
-          .update({ total_stars: nextStars, updated_at: new Date().toISOString() })
-          .eq('id', studentId);
-      }
-      for (const aw of candidateAwards) {
-        await supabase
-          .from('earned_awards')
-          .upsert({ student_id: studentId, ...aw }, { onConflict: 'student_id,award_code' });
-      }
-      return { starsEarned, state: await getStudentState(studentId) };
-    } catch (err) {
-      console.warn('Supabase video complete fallback:', err.message);
-    }
+  await ensureSupabaseCurriculumSkill(skillId);
+  await supabase.from('skill_progress').upsert(
+    {
+      student_id: studentId,
+      skill_id: skillId,
+      smart_score: updated.smart_score,
+      best_smart_score: updated.best_smart_score,
+      questions_answered: updated.questions_answered,
+      correct_answers: updated.correct_answers,
+      time_elapsed_sec: updated.time_elapsed_sec,
+      video_completed: true,
+      streak: updated.streak || 0,
+      last_practiced_at: updated.last_practiced_at
+    },
+    { onConflict: 'student_id,skill_id' }
+  );
+  if (starsEarned > 0) {
+    await supabase
+      .from('student_profiles')
+      .update({ total_stars: nextStars, updated_at: new Date().toISOString() })
+      .eq('id', studentId);
   }
-
-  const store = readLocalStore();
-  store.skillProgress[skillId] = updated;
-  store.profiles[studentId].total_stars = nextStars;
   for (const aw of candidateAwards) {
-    if (!store.earnedAwards.some((e) => e.award_code === aw.award_code)) {
-      store.earnedAwards.push({ ...aw, unlocked_at: new Date().toISOString() });
-    }
+    await supabase
+      .from('earned_awards')
+      .upsert({ student_id: studentId, ...aw }, { onConflict: 'student_id,award_code' });
   }
-  writeLocalStore(store);
   return { starsEarned, state: await getStudentState(studentId) };
 }
 
@@ -414,157 +328,405 @@ export async function recordQuizAttempt({
   details = [],
   studentId = DEFAULT_STUDENT_ID
 }) {
-  const starsEarned = Math.max(1, score);
+  requireSupabase();
+  const cleanGrade = coerceGrade(grade, 4);
+  const starsEarned = Math.max(1, Number(score) || 0);
   const state = await getStudentState(studentId);
   const nextStars = (state.profile.total_stars || 0) + starsEarned;
 
-  if (isSupabaseConfigured && supabase) {
-    try {
-      await supabase.from('quiz_attempts').insert({
-        student_id: studentId,
-        grade,
-        subject,
-        score,
-        total_questions: totalQuestions,
-        stars_earned: starsEarned,
-        details_json: details
-      });
-      await supabase
-        .from('student_profiles')
-        .update({ total_stars: nextStars, updated_at: new Date().toISOString() })
-        .eq('id', studentId);
-      return { starsEarned, state: await getStudentState(studentId) };
-    } catch (err) {
-      console.warn('Supabase quiz submit fallback:', err.message);
-    }
-  }
-
-  const store = readLocalStore();
-  store.quizAttempts.unshift({
-    id: `quiz-${Date.now()}`,
-    grade,
+  await supabase.from('quiz_attempts').insert({
+    student_id: studentId,
+    grade: cleanGrade,
     subject,
     score,
     total_questions: totalQuestions,
     stars_earned: starsEarned,
-    details_json: details,
-    created_at: new Date().toISOString()
+    details_json: details
   });
-  store.profiles[studentId].total_stars = nextStars;
-  const candidateAwards = computeUnlockedAwards(store.profiles[studentId], store.skillProgress, store.quizAttempts);
+  await supabase
+    .from('student_profiles')
+    .update({ total_stars: nextStars, updated_at: new Date().toISOString() })
+    .eq('id', studentId);
+
+  const candidateAwards = computeUnlockedAwards(
+    { ...state.profile, total_stars: nextStars },
+    state.skillProgress,
+    [...(state.quizAttempts || []), { score }]
+  );
   for (const aw of candidateAwards) {
-    if (!store.earnedAwards.some((e) => e.award_code === aw.award_code)) {
-      store.earnedAwards.push({ ...aw, unlocked_at: new Date().toISOString() });
-    }
+    await supabase
+      .from('earned_awards')
+      .upsert({ student_id: studentId, ...aw }, { onConflict: 'student_id,award_code' });
   }
-  writeLocalStore(store);
   return { starsEarned, state: await getStudentState(studentId) };
 }
 
 export async function recordGameResult({ gameId, grade, score, starsEarned = 2, studentId = DEFAULT_STUDENT_ID }) {
+  requireSupabase();
+  const cleanGrade = coerceGrade(grade, 4);
   const state = await getStudentState(studentId);
   const nextStars = (state.profile.total_stars || 0) + starsEarned;
 
-  if (isSupabaseConfigured && supabase) {
-    try {
-      await supabase.from('game_scores').insert({
-        student_id: studentId,
-        game_id: gameId,
-        grade,
-        score,
-        stars_earned: starsEarned
-      });
-      await supabase
-        .from('student_profiles')
-        .update({ total_stars: nextStars, updated_at: new Date().toISOString() })
-        .eq('id', studentId);
-      return { starsEarned, state: await getStudentState(studentId) };
-    } catch (err) {
-      console.warn('Supabase game save fallback:', err.message);
-    }
-  }
-
-  const store = readLocalStore();
-  store.gameScores.unshift({
-    id: `game-${Date.now()}`,
+  await supabase.from('game_scores').insert({
+    student_id: studentId,
     game_id: gameId,
-    grade,
+    grade: cleanGrade,
     score,
-    stars_earned: starsEarned,
-    created_at: new Date().toISOString()
+    stars_earned: starsEarned
   });
-  store.profiles[studentId].total_stars = nextStars;
-  writeLocalStore(store);
+  await supabase
+    .from('student_profiles')
+    .update({ total_stars: nextStars, updated_at: new Date().toISOString() })
+    .eq('id', studentId);
+
   return { starsEarned, state: await getStudentState(studentId) };
 }
 
 export async function saveStudyNote({ grade, content, studentId = DEFAULT_STUDENT_ID }) {
-  if (isSupabaseConfigured && supabase) {
-    try {
-      await supabase.from('study_notes').upsert(
-        {
-          student_id: studentId,
-          grade: Number(grade) || 4,
-          content: String(content || ''),
-          updated_at: new Date().toISOString()
-        },
-        { onConflict: 'student_id,grade' }
-      );
-      return { ok: true, grade, content };
-    } catch (err) {
-      console.warn('Supabase study note fallback:', err.message);
-    }
-  }
-
-  const store = readLocalStore();
-  store.studyNotes[grade] = String(content || '');
-  writeLocalStore(store);
-  return { ok: true, grade, content };
+  requireSupabase();
+  const cleanGrade = coerceGrade(grade, 4);
+  const { error } = await supabase.from('study_notes').upsert(
+    {
+      student_id: studentId,
+      grade: cleanGrade,
+      content: String(content || ''),
+      updated_at: new Date().toISOString()
+    },
+    { onConflict: 'student_id,grade' }
+  );
+  if (error) throw error;
+  return { ok: true, grade: cleanGrade, content };
 }
 
 export async function awardBonusStars({ stars = 2, activityKey = null, studentId = DEFAULT_STUDENT_ID }) {
-  const store = readLocalStore();
-  if (isSupabaseConfigured && supabase) {
-    const state = await getStudentState(studentId);
-    const nextStars = (state.profile.total_stars || 0) + stars;
-    await supabase
-      .from('student_profiles')
-      .update({ total_stars: nextStars, updated_at: new Date().toISOString() })
-      .eq('id', studentId);
-    return { starsEarned: stars, state: await getStudentState(studentId) };
+  requireSupabase();
+  const state = await getStudentState(studentId);
+
+  if (activityKey && state.activityChecks?.[activityKey]) {
+    return { starsEarned: 0, state };
   }
 
   if (activityKey) {
-    if (store.scienceChecks[activityKey]) {
-      return { starsEarned: 0, state: await getStudentState(studentId) };
-    }
-    store.scienceChecks[activityKey] = true;
+    await supabase.from('activity_completions').upsert(
+      {
+        student_id: studentId,
+        activity_key: String(activityKey),
+        stars_earned: stars
+      },
+      { onConflict: 'student_id,activity_key' }
+    );
   }
-  store.profiles[studentId].total_stars = (store.profiles[studentId].total_stars || 0) + stars;
-  writeLocalStore(store);
+
+  const nextStars = (state.profile.total_stars || 0) + stars;
+  await supabase
+    .from('student_profiles')
+    .update({ total_stars: nextStars, updated_at: new Date().toISOString() })
+    .eq('id', studentId);
+
   return { starsEarned: stars, state: await getStudentState(studentId) };
 }
 
 export async function resetStudentProgress(studentId = DEFAULT_STUDENT_ID) {
-  if (isSupabaseConfigured && supabase) {
-    try {
-      await Promise.all([
-        supabase.from('skill_progress').delete().eq('student_id', studentId),
-        supabase.from('quiz_attempts').delete().eq('student_id', studentId),
-        supabase.from('game_scores').delete().eq('student_id', studentId),
-        supabase.from('earned_awards').delete().eq('student_id', studentId),
-        supabase.from('student_profiles').update({ total_stars: 0, active_outfit: 'classic_kuma' }).eq('id', studentId)
-      ]);
-      return await getStudentState(studentId);
-    } catch (err) {
-      console.warn('Supabase reset fallback:', err.message);
-    }
+  requireSupabase();
+  await Promise.all([
+    supabase.from('skill_progress').delete().eq('student_id', studentId),
+    supabase.from('quiz_attempts').delete().eq('student_id', studentId),
+    supabase.from('game_scores').delete().eq('student_id', studentId),
+    supabase.from('earned_awards').delete().eq('student_id', studentId),
+    supabase.from('activity_completions').delete().eq('student_id', studentId),
+    supabase.from('student_profiles').update({ total_stars: 0, active_outfit: 'classic_kuma' }).eq('id', studentId)
+  ]);
+  return await getStudentState(studentId);
+}
+
+// =========================================================================
+// LIVE SUPABASE ADMIN PANEL UPLOADS & CURRICULUM MANAGEMENT
+// =========================================================================
+
+export async function createSignedUploadUrl({ fileName, folder = 'uploads' }) {
+  requireSupabase();
+  await ensureStorageBucket();
+  const safeName = String(fileName || 'file').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const objectPath = `${folder}/${Date.now()}-${safeName}`;
+  const { data, error } = await supabase.storage.from(STORAGE_BUCKET).createSignedUploadUrl(objectPath);
+  if (error) throw error;
+  const { data: pub } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(objectPath);
+  return {
+    signedUrl: data.signedUrl,
+    token: data.token,
+    path: objectPath,
+    publicUrl: pub.publicUrl
+  };
+}
+
+export async function uploadBase64Asset({ fileName, mimeType, base64Data, folder = 'uploads' }) {
+  requireSupabase();
+  await ensureStorageBucket();
+  const cleanB64 = String(base64Data || '').replace(/^data:[^;]+;base64,/, '');
+  const buffer = Buffer.from(cleanB64, 'base64');
+  const safeName = String(fileName || 'upload.bin').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const objectPath = `${folder}/${Date.now()}-${safeName}`;
+
+  const { error } = await supabase.storage.from(STORAGE_BUCKET).upload(objectPath, buffer, {
+    contentType: mimeType || 'application/octet-stream',
+    upsert: true
+  });
+  if (error) throw error;
+
+  const { data: pub } = supabase.storage.from(STORAGE_BUCKET).getPublicUrl(objectPath);
+  return {
+    publicUrl: pub.publicUrl,
+    storagePath: objectPath,
+    fileSizeBytes: buffer.length
+  };
+}
+
+export async function listLiveUploads({ grade = null } = {}) {
+  requireSupabase();
+  const hasGrade = grade !== null && grade !== undefined && grade !== '' && String(grade) !== 'all';
+  const cleanGrade = hasGrade ? coerceGrade(grade, 4) : null;
+
+  const applyFilter = (q) => (cleanGrade !== null ? q.eq('grade', cleanGrade) : q);
+
+  const [resRes, qRes, sciRes, engRes, customSkillRes] = await Promise.all([
+    applyFilter(supabase.from('learning_resources').select('*').order('created_at', { ascending: false })),
+    applyFilter(supabase.from('custom_questions').select('*').order('created_at', { ascending: false })),
+    applyFilter(supabase.from('custom_science_items').select('*').order('created_at', { ascending: false })),
+    applyFilter(supabase.from('custom_english_items').select('*').order('created_at', { ascending: false })),
+    applyFilter(supabase.from('learning_skills').select('*').eq('is_custom', true).order('created_at', { ascending: false }))
+  ]);
+
+  return {
+    resources: resRes.data || [],
+    questions: qRes.data || [],
+    studioItems: sciRes.data || [],
+    englishItems: engRes.data || [],
+    customSkills: customSkillRes.data || []
+  };
+}
+
+export async function createLearningResource(payload) {
+  requireSupabase();
+  const grade = coerceGrade(payload.grade, 4);
+  const targetTab = String(payload.targetTab || payload.target_tab || 'videos');
+  const resourceType = String(payload.resourceType || payload.resource_type || 'pdf');
+  const title = String(payload.title || '').trim();
+  if (!title) throw new Error('Title is required');
+
+  const row = {
+    grade,
+    target_tab: targetTab,
+    resource_type: resourceType,
+    title,
+    cambridge_code: String(payload.cambridgeCode || payload.cambridge_code || ''),
+    description: String(payload.description || ''),
+    arabic_hint: String(payload.arabicHint || payload.arabic_hint || ''),
+    file_url: String(payload.fileUrl || payload.file_url || ''),
+    storage_path: payload.storagePath || payload.storage_path || null,
+    mime_type: payload.mimeType || payload.mime_type || null,
+    file_size_bytes: Number(payload.fileSizeBytes || payload.file_size_bytes || 0),
+    skill_id: payload.skillId || payload.skill_id || null,
+    uploaded_by: String(payload.uploadedBy || 'IPS Admin')
+  };
+
+  if (!row.file_url) throw new Error('File upload or Media URL is required');
+
+  const { data, error } = await supabase.from('learning_resources').insert(row).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function createCustomQuestion(payload) {
+  requireSupabase();
+  const grade = coerceGrade(payload.grade, 4);
+  const skillId = String(payload.skillId || payload.skill_id || `custom-g${grade}`);
+  const prompt = String(payload.prompt || '').trim();
+  const answer = String(payload.answer || '').trim();
+  if (!prompt || !answer) throw new Error('Question prompt and answer are required');
+
+  const choices = Array.isArray(payload.choices)
+    ? payload.choices.map((c) => String(c).trim()).filter(Boolean)
+    : String(payload.choicesText || '')
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean);
+
+  if (payload.questionType !== 'input' && choices.length > 0 && !choices.includes(answer)) {
+    choices.unshift(answer);
   }
 
-  const fresh = createDefaultStore();
-  fresh.profiles[studentId].total_stars = 0;
-  fresh.skillProgress = {};
-  fresh.earnedAwards = [];
-  writeLocalStore(fresh);
-  return await getStudentState(studentId);
+  const row = {
+    grade,
+    skill_id: skillId,
+    subject: String(payload.subject || 'math'),
+    question_type: payload.questionType === 'input' ? 'input' : 'choice',
+    prompt,
+    choices_json: choices,
+    answer,
+    explanation: String(payload.explanation || ''),
+    hint: String(payload.hint || ''),
+    include_in_quiz: payload.includeInQuiz !== false
+  };
+
+  const { data, error } = await supabase.from('custom_questions').insert(row).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function createCustomEnglishItem(payload) {
+  requireSupabase();
+  const grade = coerceGrade(payload.grade, 4);
+  const mode = ['listening', 'reading', 'speaking', 'writing'].includes(payload.mode) ? payload.mode : 'reading';
+  const title = String(payload.title || '').trim();
+  const contentText = String(payload.contentText || payload.content_text || '').trim();
+  if (!title || !contentText) throw new Error('Title and content text are required');
+
+  const choices = Array.isArray(payload.choices)
+    ? payload.choices
+    : String(payload.choicesText || '')
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean);
+
+  const row = {
+    grade,
+    mode,
+    cambridge_code: String(payload.cambridgeCode || ''),
+    title,
+    content_text: contentText,
+    question: String(payload.question || ''),
+    choices_json: choices,
+    answer: String(payload.answer || ''),
+    arabic_hint: String(payload.arabicHint || ''),
+    media_url: payload.mediaUrl || null
+  };
+
+  const { data, error } = await supabase.from('custom_english_items').insert(row).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function createCustomStudioItem(payload) {
+  requireSupabase();
+  const grade = coerceGrade(payload.grade, 4);
+  const subject = ['science', 'computing', 'art'].includes(payload.subject) ? payload.subject : 'science';
+  const title = String(payload.title || '').trim();
+  const summary = String(payload.summary || '').trim();
+  if (!title || !summary) throw new Error('Title and summary are required');
+
+  const controls = Array.isArray(payload.controls)
+    ? payload.controls
+    : String(payload.controlsText || '')
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean);
+
+  const choices = Array.isArray(payload.checkChoices)
+    ? payload.checkChoices
+    : String(payload.checkChoicesText || '')
+        .split(',')
+        .map((c) => c.trim())
+        .filter(Boolean);
+
+  const row = {
+    grade,
+    subject,
+    strand: String(payload.strand || (subject === 'computing' ? 'Computational Thinking' : subject === 'art' ? 'Making' : 'Biology')),
+    cambridge_code: String(payload.cambridgeCode || ''),
+    icon: String(payload.icon || (subject === 'computing' ? '💻' : subject === 'art' ? '🎨' : '🔬')),
+    title,
+    summary,
+    experiment_title: String(payload.experimentTitle || 'Interactive Activity'),
+    controls_json: controls,
+    fact_hint: String(payload.factHint || payload.arabicHint || ''),
+    check_question: String(payload.checkQuestion || `Quick check on ${title}`),
+    check_choices_json: choices.length ? choices : ['Option A', 'Option B'],
+    check_answer: String(payload.checkAnswer || (choices[0] || 'Option A')),
+    check_explanation: String(payload.checkExplanation || 'Verified by IPS Cambridge Studio.'),
+    media_url: payload.mediaUrl || null
+  };
+
+  const { data, error } = await supabase.from('custom_science_items').insert(row).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function createCustomSkill(payload) {
+  requireSupabase();
+  const grade = coerceGrade(payload.grade, 4);
+  const subject = ['math', 'science', 'english', 'computing', 'art', 'early_years'].includes(payload.subject)
+    ? payload.subject
+    : 'math';
+  const title = String(payload.title || '').trim();
+  const videoTitle = String(payload.videoTitle || title).trim();
+  if (!title) throw new Error('Skill title is required');
+
+  const topicId = `custom-topic-${grade}-${subject}`;
+  await supabase.from('cambridge_topics').upsert(
+    {
+      id: topicId,
+      grade,
+      stage_label: formatGradeLabel(grade),
+      subject,
+      letter_code: '★',
+      title: `Teacher Uploaded • ${formatGradeLabel(grade)}`,
+      cambridge_strand: `IPS Teacher Uploads (${subject.toUpperCase()})`,
+      sort_order: 99
+    },
+    { onConflict: 'id' }
+  );
+
+  const stamp = Date.now().toString().slice(-6);
+  const id = `custom-${grade}-${stamp}`;
+  const skillCode = `IPS-${grade < 0 ? 'KG1' : grade === 0 ? 'KG2' : `G${grade}`}.${stamp}`;
+
+  const row = {
+    id,
+    topic_id: topicId,
+    grade,
+    subject,
+    skill_code: skillCode,
+    title,
+    video_title: videoTitle,
+    video_url: payload.videoUrl || null,
+    video_duration_sec: 30,
+    checkpoint_sec: 15,
+    keywords_json: payload.keywords || [],
+    example_json: {
+      question: payload.exampleQuestion || title,
+      solutionSteps: payload.exampleSteps || [payload.description || 'Review step by step carefully.']
+    },
+    is_custom: true
+  };
+
+  const { data, error } = await supabase.from('learning_skills').insert(row).select().single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteAdminItem({ kind, id }) {
+  requireSupabase();
+  if (!id) throw new Error('id is required');
+
+  if (kind === 'resource') {
+    const { data: existing } = await supabase.from('learning_resources').select('storage_path').eq('id', id).maybeSingle();
+    if (existing?.storage_path) {
+      await supabase.storage.from(STORAGE_BUCKET).remove([existing.storage_path]).catch(() => {});
+    }
+    const { error } = await supabase.from('learning_resources').delete().eq('id', id);
+    if (error) throw error;
+    return { ok: true };
+  }
+
+  const tableMap = {
+    question: 'custom_questions',
+    english: 'custom_english_items',
+    studio: 'custom_science_items',
+    skill: 'learning_skills'
+  };
+  const table = tableMap[kind];
+  if (!table) throw new Error('Invalid upload kind');
+  const { error } = await supabase.from(table).delete().eq('id', id);
+  if (error) throw error;
+  return { ok: true };
 }

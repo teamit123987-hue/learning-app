@@ -7,7 +7,7 @@ import {
   SpringProgressBar,
   SpringNumber
 } from './SpringPrimitives';
-import { api } from '../lib/api';
+import { api, gradeLabel } from '../lib/api';
 
 export function AnalyticsTab({
   curriculum,
@@ -59,7 +59,7 @@ export function AnalyticsTab({
               {curriculum?.stage}
             </p>
             <h2 className="font-serif-display text-xl sm:text-2xl font-bold">
-              Grade {activeGrade} — Analytics & Mastery Report
+              {gradeLabel(activeGrade)} — Analytics & Mastery Report
             </h2>
           </div>
           <SpringButton

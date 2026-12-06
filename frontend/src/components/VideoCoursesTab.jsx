@@ -15,6 +15,10 @@ import {
   ArrowRight
 } from 'lucide-react';
 import {
+  FileText,
+  ExternalLink
+} from 'lucide-react';
+import {
   SpringCard,
   SpringButton,
   SpringModal,
@@ -22,10 +26,11 @@ import {
   SpringProgressBar
 } from './SpringPrimitives';
 import { MathVisuals } from './MathVisuals';
+import { gradeLabel, gradeShort } from '../lib/api';
 import { speakText, stopSpeaking, playChime } from '../lib/speech';
 
 const GRADE_BADGE_COLORS = [
-  '#00a99d', '#f59e0b', '#e11d48', '#2563eb', '#7c3aed',
+  '#e67e22', '#0d9488', '#00a99d', '#f59e0b', '#e11d48', '#2563eb', '#7c3aed',
   '#059669', '#ea580c', '#0284c7', '#4f46e5'
 ];
 
@@ -180,7 +185,7 @@ export function VideoCoursesTab({
               <span>{curriculum?.stage || `Cambridge Stage ${activeGrade}`}</span>
             </div>
             <h1 className="mt-1 font-serif-display text-2xl sm:text-3xl font-bold text-[#0d7377] dark:text-teal-300">
-              Grade {activeGrade} Cambridge Math Videos
+              {gradeLabel(activeGrade)} Cambridge Videos &amp; Skills
             </h1>
             <p className="mt-1 text-sm text-[var(--muted)]">
               Bite-sized animated lessons with interactive checkpoints, 0.75× slow voice, and 1-click practice!
@@ -219,12 +224,13 @@ export function VideoCoursesTab({
             {(gradesOverview || []).map((g, idx) => {
               const isActive = g.grade === activeGrade;
               const bg = GRADE_BADGE_COLORS[idx % GRADE_BADGE_COLORS.length];
+              const badgeText = g.grade < 1 ? (g.shortLabel || gradeShort(g.grade)) : String(g.grade);
               return (
                 <SpringButton
                   key={g.grade}
                   onClick={() => onSelectGrade(g.grade)}
-                  title={`Switch to Grade ${g.grade}`}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-extrabold transition ${
+                  title={`Switch to ${g.label || gradeLabel(g.grade)}`}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold transition ${
                     isActive
                       ? 'scale-110 text-white shadow-md'
                       : 'text-white/95 opacity-80 hover:opacity-100'
@@ -236,7 +242,7 @@ export function VideoCoursesTab({
                     }`}
                     style={{ backgroundColor: bg }}
                   >
-                    {g.grade}
+                    {badgeText}
                   </span>
                 </SpringButton>
               );
@@ -353,6 +359,42 @@ export function VideoCoursesTab({
         )}
       />
 
+      {/* Uploaded Teacher Video / PDF Resources from Live Supabase */}
+      {(curriculum?.uploadedResources || []).filter((r) => r.target_tab === 'videos' || r.target_tab === 'worksheets').length > 0 && (
+        <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-5 space-y-3 border-l-4 border-l-[#0d7377]">
+          <h3 className="font-serif-display text-lg font-bold flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-[#b8862b]" /> Teacher Uploaded Materials • {gradeLabel(activeGrade)}
+          </h3>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(curriculum?.uploadedResources || [])
+              .filter((r) => r.target_tab === 'videos' || r.target_tab === 'worksheets')
+              .map((r) => (
+                <div key={r.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <span className="text-[10.5px] font-extrabold uppercase text-[#0d7377]">
+                        {r.resource_type} {r.cambridge_code ? `• ${r.cambridge_code}` : ''}
+                      </span>
+                      <p className="text-sm font-bold truncate">{r.title}</p>
+                    </div>
+                    <a
+                      href={r.file_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="shrink-0 rounded-lg bg-[#132645] px-2.5 py-1.5 text-[11px] font-bold text-white inline-flex items-center gap-1"
+                    >
+                      <FileText className="h-3 w-3" /> Open <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                  {r.resource_type === 'video' && <video controls src={r.file_url} className="w-full max-h-40 rounded-xl bg-black" />}
+                  {r.resource_type === 'image' && <img src={r.file_url} alt={r.title} className="w-full max-h-36 object-cover rounded-xl" />}
+                  {r.description && <p className="text-xs text-[var(--muted)]">{r.description}</p>}
+                </div>
+              ))}
+          </div>
+        </SpringCard>
+      )}
+
       {/* Interactive Video Modal matching IXL Video Player + Interactive Pause + Golden Keywords */}
       <SpringModal isOpen={Boolean(activeVideo)} onClose={handleCloseVideo} maxWidth="max-w-3xl">
         {activeVideo && (
@@ -387,21 +429,31 @@ export function VideoCoursesTab({
                   </span>
                 </div>
 
-                {/* Live Visual Math Whiteboard */}
-                <div className="my-3 flex flex-col sm:flex-row items-center justify-center gap-5">
-                  <div className="rounded-2xl bg-white/95 text-[#1c2434] p-3 shadow-xl">
-                    <MathVisuals visual={activeVideo.example?.visual} />
+                {/* Live Visual Math Whiteboard OR Uploaded Video Player */}
+                {activeVideo.videoUrl ? (
+                  <div className="my-2 overflow-hidden rounded-2xl bg-black shadow-lg">
+                    <video
+                      src={activeVideo.videoUrl}
+                      controls
+                      className="w-full max-h-64 mx-auto"
+                    />
                   </div>
-                  <div className="text-center sm:text-left max-w-xs">
-                    <p className="text-xs uppercase tracking-wider text-amber-300 font-bold">Key Example</p>
-                    <p className="mt-1 text-base font-extrabold text-white">
-                      {activeVideo.example?.prompt}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-200">
-                      Answer: <strong className="text-amber-300">{activeVideo.example?.answer}</strong>
-                    </p>
+                ) : (
+                  <div className="my-3 flex flex-col sm:flex-row items-center justify-center gap-5">
+                    <div className="rounded-2xl bg-white/95 text-[#1c2434] p-3 shadow-xl">
+                      <MathVisuals visual={activeVideo.example?.visual} />
+                    </div>
+                    <div className="text-center sm:text-left max-w-xs">
+                      <p className="text-xs uppercase tracking-wider text-amber-300 font-bold">Key Example</p>
+                      <p className="mt-1 text-base font-extrabold text-white">
+                        {activeVideo.example?.prompt}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-200">
+                        Answer: <strong className="text-amber-300">{activeVideo.example?.answer}</strong>
+                      </p>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Captions Overlay */}
                 {showCaptions && currentSubtitle && (

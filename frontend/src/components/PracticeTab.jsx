@@ -19,7 +19,7 @@ import {
   SpringCelebrationBurst
 } from './SpringPrimitives';
 import { MathVisuals } from './MathVisuals';
-import { api } from '../lib/api';
+import { api, gradeLabel } from '../lib/api';
 import { speakText, playChime } from '../lib/speech';
 
 export function PracticeTab({
@@ -171,7 +171,7 @@ export function PracticeTab({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--muted)]">
-              Cambridge Grade {curriculum?.grade} • Practice Skills
+              Cambridge {gradeLabel(curriculum?.grade)} • Practice Skills
             </p>
             <h2 className="text-base sm:text-lg font-extrabold text-[var(--ink)]">
               {activeSkill?.code}: {activeSkill?.title}

@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Volume2, Lightbulb, ArrowRight, RotateCcw, Award } from 'lucide-react';
 import { SpringCard, SpringButton, SpringCelebrationBurst } from './SpringPrimitives';
 import { MathVisuals } from './MathVisuals';
-import { api } from '../lib/api';
+import { api, gradeLabel } from '../lib/api';
 import { speakText, playChime } from '../lib/speech';
 
 export function QuizzesTab({ curriculum, activeGrade, audioEnabled, onQuizSaved }) {
@@ -72,7 +72,7 @@ export function QuizzesTab({ curriculum, activeGrade, audioEnabled, onQuizSaved 
           <Award className="h-9 w-9" />
         </div>
         <h2 className="font-serif-display text-2xl font-bold">
-          Cambridge Grade {activeGrade} Checkpoint Complete!
+          Cambridge {gradeLabel(activeGrade)} Checkpoint Complete!
         </h2>
         <p className="text-base font-bold text-[#0d7377] dark:text-teal-300">
           First-Try Accuracy: {firstTryScore} / {questions.length} (+{Math.max(1, firstTryScore)} ⭐ Earned!)

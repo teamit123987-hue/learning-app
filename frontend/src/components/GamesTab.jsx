@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { animated, useSpring } from '@react-spring/web';
 import { RotateCcw, Sparkles, Volume2, Zap, Anchor } from 'lucide-react';
 import { SpringCard, SpringButton, SpringCelebrationBurst } from './SpringPrimitives';
-import { api } from '../lib/api';
+import { api, gradeLabel } from '../lib/api';
 import { speakText, playChime } from '../lib/speech';
 
 function FloatingBubble({ children, selected, matched, onClick, index }) {
@@ -396,7 +396,7 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
         <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-6 text-center space-y-5">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-extrabold flex items-center gap-2">
-              <Zap className="h-5 w-5 text-amber-500" /> Fluency Sprint (Grade {activeGrade})
+              <Zap className="h-5 w-5 text-amber-500" /> Fluency Sprint ({gradeLabel(activeGrade)})
             </h2>
             <div className="flex items-center gap-3 text-sm font-extrabold">
               <span className="rounded-full bg-amber-100 dark:bg-amber-900/40 px-3 py-1 text-amber-800 dark:text-amber-200">

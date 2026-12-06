@@ -1,15 +1,77 @@
 /**
- * Grade-calibrated Cambridge Science, Cambridge English, Games, Checkpoint Quizzes,
- * Journey Atlas & Mascot Awards for Grades 1–9.
+ * Grade-calibrated Cambridge Science (0097/0893), Cambridge English (0058/0861 + Early Years),
+ * Games, Checkpoint Quizzes, Journey Atlas & Mascot Awards for KG 1 – Grade 9.
  */
 
 export const SCIENCE_MODULES = {
+  early: {
+    frameworkCode: 'EY-UTW',
+    stage: 'Cambridge Early Years • Understanding the World (KG 1 – KG 2)',
+    strands: [
+      {
+        id: 'sci-ey-plants',
+        strand: 'Understanding the World',
+        cambridgeCode: 'EY.UTW.01',
+        icon: '🌱',
+        title: 'Senses, Seeds & Living Things',
+        summary:
+          'We use our 5 senses (eyes, ears, nose, tongue, hands) to explore the garden! Plants are living things that drink water and love warm sunlight.',
+        experimentTitle: 'Seed Sprouting Helper',
+        experimentControls: ['Sunlight ☀️', 'Water Drops 💧', 'Warm Soil 🌱'],
+        factHint: 'البذور تحتاج للماء وضوء الشمس لتنمو',
+        check: {
+          question: 'Which sense organ helps us hear birds singing outside?',
+          choices: ['Ears 👂', 'Knees 🦵', 'Shoes 👟'],
+          answer: 'Ears 👂',
+          explanation: 'Our ears listen to sounds around us!'
+        }
+      },
+      {
+        id: 'sci-ey-float',
+        strand: 'Materials & Float',
+        cambridgeCode: 'EY.UTW.02',
+        icon: '⛵',
+        title: 'Sink or Float Water Play',
+        summary:
+          'A wooden toy boat floats lightly on top of the water, while a heavy metal key or smooth stone sinks straight down to the bottom.',
+        experimentTitle: 'Water Tub Tester',
+        experimentControls: ['Wooden Duck 🦆 (Floats)', 'Rubber Ball ⚽ (Floats)', 'Metal Spoon 🥄 (Sinks)'],
+        factHint: 'الخشب الخفيف يطفو فوق الماء والحجر الثقيل يغوص',
+        check: {
+          question: 'Which item floats gently on top of a water tub?',
+          choices: ['A light wooden duck 🦆', 'A heavy iron stone 🪨', 'A steel padlock 🔒'],
+          answer: 'A light wooden duck 🦆',
+          explanation: 'Light wooden objects trap air and float on water.'
+        }
+      },
+      {
+        id: 'sci-ey-weather',
+        strand: 'Weather & Seasons',
+        cambridgeCode: 'EY.UTW.03',
+        icon: '🌤️',
+        title: 'Sunny, Rainy & Windy Days',
+        summary:
+          'When thick grey clouds gather, cool raindrops water plants and animals. When the Sun shines, we feel warm light and see shadows!',
+        experimentTitle: 'Weather Dress-Up',
+        experimentControls: ['Sunny Hat 🧢', 'Rain Umbrella ☂️', 'Warm Coat 🧥'],
+        factHint: 'المطر يسقي النباتات والشمس تمنحنا الدفء والضوء',
+        check: {
+          question: 'What gives Earth warm heat and bright light during the day (1ESs.02)?',
+          choices: ['The Sun ☀️', 'A street lamp 💡', 'A snowman ⛄'],
+          answer: 'The Sun ☀️',
+          explanation: 'The Sun is our closest star providing light and warmth!'
+        }
+      }
+    ]
+  },
   lower: {
-    stage: 'Cambridge Primary Science • Stages 1–3',
+    frameworkCode: '0097',
+    stage: 'Cambridge Primary Science 0097 • Stages 1–3',
     strands: [
       {
         id: 'sci-bio-1',
         strand: 'Biology',
+        cambridgeCode: '1Bs.01 / 1Bp.03',
         icon: '🌿',
         title: 'Living Things & Plant Parts',
         summary: 'Roots drink water from soil, stems carry nutrients, leaves use sunlight to make food, and flowers produce seeds!',
@@ -17,7 +79,7 @@ export const SCIENCE_MODULES = {
         experimentControls: ['Sunlight ☀️', 'Water 💧', 'Rich Soil 🌱'],
         factHint: 'النباتات تصنع غذاءها بعملية البناء الضوئي',
         check: {
-          question: 'Which part of a plant anchors it in soil and absorbs water?',
+          question: 'Which part of a plant anchors it in soil and absorbs water (1Bs.01)?',
           choices: ['Leaves', 'Roots', 'Petals'],
           answer: 'Roots',
           explanation: 'Roots grow underground to hold the plant steady and soak up water & minerals.'
@@ -26,6 +88,7 @@ export const SCIENCE_MODULES = {
       {
         id: 'sci-phy-1',
         strand: 'Physics',
+        cambridgeCode: '1Pf.02 / 1Pe.02',
         icon: '🧲',
         title: 'Forces, Magnets & Materials',
         summary: 'A push or pull changes how objects move. Magnets attract iron and steel, while wood and plastic are non-magnetic.',
@@ -33,7 +96,7 @@ export const SCIENCE_MODULES = {
         experimentControls: ['Iron Nail 🔩', 'Wooden Spoon 🪵', 'Steel Key 🔑'],
         factHint: 'المغناطيس يجذب الحديد والفولاذ',
         check: {
-          question: 'Which material will be attracted to a magnet?',
+          question: 'Which material will be attracted to a magnet (1Pe.02)?',
           choices: ['Plastic ruler', 'Iron paperclip', 'Rubber eraser'],
           answer: 'Iron paperclip',
           explanation: 'Iron is a magnetic metal!'
@@ -42,6 +105,7 @@ export const SCIENCE_MODULES = {
       {
         id: 'sci-earth-1',
         strand: 'Earth & Space',
+        cambridgeCode: '1ESp.01 / 1ESs.02',
         icon: '🌍',
         title: 'Day, Night & Earth’s Spin',
         summary: 'Earth spins once every 24 hours. The side facing the Sun experiences Day, while the side facing away has Night.',
@@ -58,11 +122,13 @@ export const SCIENCE_MODULES = {
     ]
   },
   middle: {
-    stage: 'Cambridge Primary Science • Stages 4–6',
+    frameworkCode: '0097',
+    stage: 'Cambridge Primary Science 0097 • Stages 4–6',
     strands: [
       {
         id: 'sci-che-2',
         strand: 'Chemistry',
+        cambridgeCode: '4Cm / 5Cc',
         icon: '🧪',
         title: 'States of Matter & Reversible Changes',
         summary: 'Solids keep fixed shape, liquids flow to fit containers, and gases spread everywhere! Heating ice melts it; cooling water freezes it.',
@@ -79,6 +145,7 @@ export const SCIENCE_MODULES = {
       {
         id: 'sci-phy-2',
         strand: 'Physics',
+        cambridgeCode: '4Pe / 6Pe',
         icon: '💡',
         title: 'Electrical Circuits & Conductors',
         summary: 'A complete closed loop with a cell (battery) and wires allows electric current to light a bulb. Metals conduct; plastics insulate.',
@@ -95,6 +162,7 @@ export const SCIENCE_MODULES = {
       {
         id: 'sci-bio-2',
         strand: 'Biology',
+        cambridgeCode: '4Bs / 6Be',
         icon: '🦴',
         title: 'Skeletons, Muscles & Food Chains',
         summary: 'Our skeleton supports and protects organs while pairs of muscles contract and relax to move bones. Food chains begin with green producers!',
@@ -111,54 +179,58 @@ export const SCIENCE_MODULES = {
     ]
   },
   upper: {
-    stage: 'Cambridge Lower Secondary Science • Stages 7–9',
+    frameworkCode: '0893',
+    stage: 'Cambridge Lower Secondary Science 0893 • Stages 7–9',
     strands: [
       {
         id: 'sci-bio-3',
         strand: 'Biology',
+        cambridgeCode: '7Bs / 9Bp.07',
         icon: '🔬',
-        title: 'Plant & Animal Cells + Photosynthesis',
-        summary: 'Both plant and animal cells have a nucleus, cytoplasm, and cell membrane. Plant cells also have a rigid cell wall, vacuole, and chloroplasts!',
+        title: 'Photosynthesis, Xylem & Cell Structure',
+        summary: 'Root hair cells absorb water transported via xylem (9Bs.01). In green chloroplasts, CO₂ + Water + Sunlight → Glucose + Oxygen (9Bp.07)!',
         experimentTitle: 'Microscope Cell Inspector',
-        experimentControls: ['Nucleus (DNA Control)', 'Chloroplast (Photosynthesis)', 'Cell Membrane'],
-        factHint: 'الخلية النباتية تحتوي على جدار خلوي وبلاستيدات خضراء',
+        experimentControls: ['Nucleus (DNA Genes 9Bs.03)', 'Chloroplast (Photosynthesis)', 'Root Xylem Path'],
+        factHint: 'البناء الضوئي في البلاستيدات الخضراء ينتج الجلوكوز والأكسجين',
         check: {
-          question: 'Which organelle is found ONLY in plant cells (not animal cells) to absorb light energy?',
-          choices: ['Nucleus', 'Cytoplasm', 'Chloroplast'],
-          answer: 'Chloroplast',
-          explanation: 'Chloroplasts contain green chlorophyll for photosynthesis.'
+          question: 'What are the products in the word equation for photosynthesis (9Bp.07)?',
+          choices: ['Glucose + Oxygen', 'Carbon dioxide + Water', 'Hydrochloric acid + Salt'],
+          answer: 'Glucose + Oxygen',
+          explanation: 'Carbon dioxide + Water → Glucose + Oxygen (in the presence of light and chlorophyll).'
         }
       },
       {
         id: 'sci-che-3',
         strand: 'Chemistry',
+        cambridgeCode: '9Cm.01 / 9Cc.04',
         icon: '⚗️',
-        title: 'Atoms, Elements & Neutralisation',
-        summary: 'Elements contain one type of atom arranged on the Periodic Table. Acids (pH < 7) and Alkalis (pH > 7) react to form neutral Salt + Water (pH 7).',
-        experimentTitle: 'pH Indicator Scale',
+        title: 'Periodic Table, Ions & Rate of Reaction',
+        summary: 'Atomic structure determines Periodic Table groups (9Cm.01). Ionic bonds link opposite ions; higher temperature, surface area & concentration speed up reactions (9Cc.04).',
+        experimentTitle: 'Reaction Rate & pH Explorer',
         experimentControls: ['Acid (pH 2) 🔴', 'Neutral Water (pH 7) 🟢', 'Alkali (pH 12) 🟣'],
-        factHint: 'الحمض + القاعدة ينتج ملحاً وماءً (تعادل)',
+        factHint: 'زيادة التركيز أو الحرارة تسرّع التفاعل الكيميائي',
         check: {
-          question: 'What pH value represents a completely NEUTRAL solution like pure water?',
-          choices: ['pH 1', 'pH 7', 'pH 14'],
-          answer: 'pH 7',
-          explanation: 'pH 7 sits right in the middle of the 0–14 pH scale.'
+          question: 'What happens to a covalent bond between atoms (9Cm.03)?',
+          choices: ['A pair of electrons is shared by two atoms', 'Protons fly out of the nucleus', 'Atoms freeze into ice'],
+          answer: 'A pair of electrons is shared by two atoms',
+          explanation: 'Covalent bonds share a pair of electrons between non-metal atoms.'
         }
       },
       {
         id: 'sci-phy-3',
         strand: 'Physics',
+        cambridgeCode: '9Pe.03 / 9Pf.05',
         icon: '🚀',
-        title: 'Balanced Forces, Energy & Light',
-        summary: 'Speed = Distance ÷ Time. Balanced forces cause zero acceleration. Energy is never created or destroyed — it transfers between stores!',
-        experimentTitle: 'Force Balance Simulator',
-        experimentControls: ['Balanced (10N ◀ ▶ 10N)', 'Net Right (25N ▶)', 'Gravity (9.8 N/kg)'],
-        factHint: 'القوى المتوازنة تُبقي الجسم ساكناً أو بسرعة ثابتة',
+        title: 'Ohm Resistance, Thermal Transfer & Waves',
+        summary: 'Resistance = Voltage ÷ Current (9Pe.03). Heat transfers by conduction, convection, and radiation (9Pf.05). Amplitude controls loudness; frequency controls pitch (9Ps.01)!',
+        experimentTitle: 'Circuit & Wave Lab',
+        experimentControls: ['Series vs Parallel (9Pe.01)', 'Conduction & Convection', 'Wave Amplitude & Pitch'],
+        factHint: 'المقاومة = الجهد ÷ التيار، والتردد يحدد درجة الصوت',
         check: {
-          question: 'A box is pushed right with 30 N and friction pulls left with 12 N. What is the resultant force?',
-          choices: ['42 N left', '18 N right', '12 N right'],
-          answer: '18 N right',
-          explanation: '30 N − 12 N = 18 N to the right.'
+          question: 'If Voltage = 12 V and Current = 3 A, calculate Resistance using 9Pe.03 (R = V / I):',
+          choices: ['4 Ω', '36 Ω', '9 Ω'],
+          answer: '4 Ω',
+          explanation: 'Resistance = 12 ÷ 3 = 4 ohms!'
         }
       }
     ]
@@ -166,35 +238,74 @@ export const SCIENCE_MODULES = {
 };
 
 export const ENGLISH_MODULES = {
+  early: {
+    frameworkCode: 'EY-CLL',
+    stage: 'Cambridge Early Years Communication & Phonics (KG 1 – KG 2)',
+    passageTitle: 'Gemi & Mia’s Sunny Garden',
+    sentences: [
+      'One sunny morning, Mia the butterfly and Gemi the orangutan played in the green school garden.',
+      'Rafi the leopard counted five red apples under the tall shady palm tree.',
+      'Kiho the chameleon smiled cheerfully and said, "Let us share the fruit and read a fun book!"'
+    ],
+    readingQuestion: 'Who counted five red apples under the palm tree?',
+    readingChoices: ['Rafi the leopard 🐆', 'Gemi the orangutan 🦧', 'Kiho the chameleon 🦎'],
+    readingAnswer: 'Rafi the leopard 🐆',
+    vocab: [
+      { word: 'Sunny', arabic: 'مشمس', def: 'Bright and warm with shining sunbeams.' },
+      { word: 'Share', arabic: 'يشارك', def: 'Give part of what you have kindly to friends.' },
+      { word: 'Garden', arabic: 'حديقة', def: 'An outdoor space where flowers and trees grow.' }
+    ],
+    listeningPrompt: 'Mia the butterfly fluttered onto a bright yellow flower and counted three little ladybugs.',
+    listeningQuestion: 'What did Mia the butterfly sit on?',
+    listeningChoices: ['A bright yellow flower 🌸', 'A grey rock 🪨', 'A wooden sailboat ⛵'],
+    listeningAnswer: 'A bright yellow flower 🌸',
+    speakingTarget: 'I can read cleanly and share my smile at school.',
+    speakingPrompt: 'Tap the microphone and read aloud clearly with Mia & Gemi!',
+    speakingArabic: 'أستطيع القراءة بوضوح ومشاركة ابتسامتي في المدرسة',
+    spellingWord: { word: 'SUN', clue: 'Yellow bright light shining in the morning sky', arabic: 'شمس', emoji: '☀️' },
+    writingPrompt: 'Pick 3 happy words or trace a short sentence about your school friends!',
+    writingKeywords: ['sun', 'happy', 'friend', 'school']
+  },
   lower: {
-    stage: 'Cambridge Primary English • Stages 1–3',
+    frameworkCode: '0058',
+    stage: 'Cambridge Primary English 0058 • Stages 1–3 (1Rw / 1Wg / 1SLp)',
     passageTitle: 'The Lantern Market Adventure',
     sentences: [
       'Early in the morning, Amir and Lina walked to the lively market with their notebook.',
       'They counted shiny lanterns, tasted sweet dates, and greeted every friendly shopkeeper.',
       'Before going home, Lina wrote three colorful sentences about what she saw.'
     ],
+    readingQuestion: 'What did Lina write in her notebook before going home (1Ri.05)?',
+    readingChoices: ['Three colorful sentences', 'A math geometry test', 'A shopping list for shoes'],
+    readingAnswer: 'Three colorful sentences',
     vocab: [
       { word: 'Lively', arabic: 'حيوي ونشيط', def: 'Full of cheerful energy and bright movement.' },
       { word: 'Greeted', arabic: 'حيّا / رحّب', def: 'Said hello politely to someone.' },
       { word: 'Notebook', arabic: 'دفتر ملاحظات', def: 'A small book used for writing ideas.' }
     ],
     listeningPrompt: 'Amir and Lina visited the morning market and bought two glowing lanterns.',
-    listeningQuestion: 'When did Amir and Lina visit the market?',
+    listeningQuestion: 'When did Amir and Lina visit the market (1SLs.01)?',
     listeningChoices: ['Early in the morning', 'Late at midnight', 'During a snowstorm'],
     listeningAnswer: 'Early in the morning',
+    speakingTarget: 'Early in the morning Amir and Lina walked to the lively market.',
+    speakingPrompt: 'Speak clearly with pauses at full stops (Cambridge 1SLp.01 / 1SLp.03)!',
+    speakingArabic: 'اقرأ الجملة بصوت واضح مع التوقف عند النقطة',
     spellingWord: { word: 'STAR', clue: 'Shines brightly in the night sky', arabic: 'نجمة', emoji: '⭐' },
-    writingPrompt: 'Write 2 short sentences about your favorite place to visit with family.',
-    writingKeywords: ['morning', 'happy', 'saw']
+    writingPrompt: 'Write 2 short sentences using capital letters, full stops, and "and" (1Wg.01 / 1Wg.05).',
+    writingKeywords: ['morning', 'happy', 'saw', 'and']
   },
   middle: {
-    stage: 'Cambridge Primary English • Stages 4–6',
+    frameworkCode: '0058',
+    stage: 'Cambridge Primary English 0058 • Stages 4–6',
     passageTitle: 'The Great Watchtower & Harbour',
     sentences: [
       'Last Friday, our Cambridge class visited an ancient stone fortress overlooking a peaceful harbour.',
       'From the tall round tower, we spotted wooden sailboats gliding smoothly across the turquoise sea.',
       'Our guide explained how clever engineers built thick walls hundreds of years ago to protect the town.'
     ],
+    readingQuestion: 'Why did ancient engineers build thick walls at the watchtower?',
+    readingChoices: ['To protect the harbour town', 'To store cold winter snow', 'To block sunlight from plants'],
+    readingAnswer: 'To protect the harbour town',
     vocab: [
       { word: 'Ancient', arabic: 'قديم جداً', def: 'Belonging to the very distant past.' },
       { word: 'Harbour', arabic: 'ميناء', def: 'A sheltered coast area where boats dock safely.' },
@@ -204,43 +315,67 @@ export const ENGLISH_MODULES = {
     listeningQuestion: 'What did Maya sketch at the school?',
     listeningChoices: ['A wooden boat', 'A stone arch', 'A mountain bridge'],
     listeningAnswer: 'A stone arch',
+    speakingTarget: 'From the tall round tower we spotted wooden sailboats gliding smoothly across the harbour.',
+    speakingPrompt: 'Read aloud with smooth expression and strong consonant endings!',
+    speakingArabic: 'تدرّب على نطق الكلمات بدقة وانطلاق أثناء القراءة الجهرية',
     spellingWord: { word: 'FORT', clue: 'Historic stone castle protecting a town', arabic: 'حصن', emoji: '🏰' },
     writingPrompt: 'Write 2–3 sentences describing a historic landmark using two descriptive adjectives.',
-    writingKeywords: ['historic', 'tall', 'explored']
+    writingKeywords: ['historic', 'tall', 'explored', 'ancient']
   },
   upper: {
-    stage: 'Cambridge Lower Secondary English • Stages 7–9',
+    frameworkCode: '0861',
+    stage: 'Cambridge Lower Secondary English 0861 • Stages 7–9 (7Rv / 7Wc / 7SLp)',
     passageTitle: 'Navigators of the Indian Ocean',
     sentences: [
       'For centuries, skilled navigators charted monsoon winds and star constellations to sail safely between distant ports.',
       'Although modern GPS satellites now guide ocean vessels, maritime museums preserve these compasses as symbols of ingenuity.',
       'Consequently, studying historical trade routes reveals how science, mathematics, and language connected diverse cultures.'
     ],
+    readingQuestion: 'How does the author contrast ancient navigators with modern ships (7Ri.04 / 7Rs.03)?',
+    readingChoices: [
+      'Stars and monsoon winds guided early ships, while GPS guides vessels today',
+      'Ancient sailors refused to leave coastal cities',
+      'Museums threw away old compasses completely'
+    ],
+    readingAnswer: 'Stars and monsoon winds guided early ships, while GPS guides vessels today',
     vocab: [
       { word: 'Ingenuity', arabic: 'براعة وإبداع', def: 'Clever, inventive skill in solving hard problems.' },
       { word: 'Consequently', arabic: 'ونتيجةً لذلك', def: 'Formal linking adverb showing cause and result.' },
       { word: 'Preserve', arabic: 'يحافظ على', def: 'Protect heritage or evidence for future generations.' }
     ],
     listeningPrompt: 'Although renewable solar ships cost more initially, they significantly reduce ocean fuel emissions over time.',
-    listeningQuestion: 'What key benefit of solar ships does the speaker emphasize?',
+    listeningQuestion: 'What key benefit of solar ships does the speaker emphasize (7SLs.01)?',
     listeningChoices: ['They reduce fuel emissions over time', 'They never need sunlight', 'They sail only on rivers'],
     listeningAnswer: 'They reduce fuel emissions over time',
+    speakingTarget: 'Studying historical trade routes reveals how science and mathematics connected diverse cultures.',
+    speakingPrompt: 'Deliver your statement with confident pace and emphasis (7SLm.01 / 7SLp.01)!',
+    speakingArabic: 'تحدث بثقة مع تنويع النبرة والسرعة لإقناع المستمعين',
     spellingWord: { word: 'PRISM', clue: 'Glass shape that splits light into a rainbow', arabic: 'منشور', emoji: '🔺' },
-    writingPrompt: 'Write a structured persuasive paragraph using "Although" or "Consequently" about protecting our oceans.',
-    writingKeywords: ['although', 'consequently', 'preserve']
+    writingPrompt: 'Write a formal paragraph using connectives like "Although" or "Consequently" with varied punctuation (7Wg.01 / 7Ws.03).',
+    writingKeywords: ['although', 'consequently', 'preserve', 'moreover']
   }
 };
 
 export function getGradeBandKey(grade) {
-  if (grade <= 3) return 'lower';
-  if (grade <= 6) return 'middle';
+  const g = Number(grade);
+  if (g <= 0) return 'early';
+  if (g <= 3) return 'lower';
+  if (g <= 6) return 'middle';
   return 'upper';
 }
 
 export function getGamesForGrade(grade) {
   const band = getGradeBandKey(grade);
   const bubblePairs =
-    band === 'lower'
+    band === 'early'
+      ? [
+          { id: 'p1', left: '2 + 3', right: '5', hint: 'Count 2 then 3 more!', emoji: '🍎' },
+          { id: 'p2', left: '1 + 1', right: '2', hint: 'One and one equals two', emoji: '🦋' },
+          { id: 'p3', left: 'Sun ☀️', right: 'Starts with /s/', hint: 'Listen: sss-un', emoji: '⭐' },
+          { id: 'p4', left: 'Circle ⚪', right: '0 Corners', hint: 'Smooth round curve', emoji: '🎈' },
+          { id: 'p5', left: '5 − 1', right: '4', hint: 'Take 1 away from 5', emoji: '🧸' }
+        ]
+      : band === 'lower'
       ? [
           { id: 'p1', left: '5 + 4', right: '9', hint: '5 plus 4 equals 9', emoji: '🍎' },
           { id: 'p2', left: '1/2 of 10', right: '5', hint: 'Half of 10 is 5', emoji: '🍕' },
@@ -265,7 +400,13 @@ export function getGamesForGrade(grade) {
         ];
 
   const builderSequences =
-    band === 'lower'
+    band === 'early'
+      ? [
+          { title: 'Order Numbers 1 → 5', items: ['1', '2', '3', '4', '5'] },
+          { title: 'Build a Little Addition', items: ['3', '+', '2', '=', '5'] },
+          { title: 'Pattern Rule: Sun, Star', items: ['☀️', '⭐', '☀️', '⭐', '☀️'] }
+        ]
+      : band === 'lower'
       ? [
           { title: 'Order Numbers Smallest → Largest', items: ['7', '12', '18', '24', '31'] },
           { title: 'Build the Addition Fact', items: ['6', '+', '8', '=', '14'] },

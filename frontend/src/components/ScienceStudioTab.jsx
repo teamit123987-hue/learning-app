@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Volume2, FlaskConical, CheckCircle2 } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Volume2, FlaskConical, CheckCircle2, FileText, ExternalLink } from 'lucide-react';
 import { SpringCard, SpringButton, SpringCelebrationBurst } from './SpringPrimitives';
 import { api } from '../lib/api';
 import { speakText, playChime } from '../lib/speech';
@@ -14,6 +14,13 @@ export function ScienceStudioTab({ curriculum, activeGrade, arabicHints, audioEn
   const [selectedChoice, setSelectedChoice] = useState(null);
   const [solved, setSolved] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
+
+  useEffect(() => {
+    setSelectedStrandId(strands[0]?.id);
+    setExperimentIdx(0);
+    setSelectedChoice(null);
+    setSolved(false);
+  }, [activeGrade]);
 
   if (!active) return null;
 
@@ -184,6 +191,28 @@ export function ScienceStudioTab({ curriculum, activeGrade, arabicHints, audioEn
             <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 p-4 text-xs font-bold text-emerald-800 dark:text-emerald-200 flex items-start gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{active.check.explanation}</span>
+            </div>
+          )}
+
+          {(curriculum?.uploadedResources || []).filter((r) => r.target_tab === 'science').length > 0 && (
+            <div className="pt-2 border-t border-[var(--border)] space-y-2">
+              <p className="text-xs font-extrabold uppercase text-[#0d7377]">Uploaded Science Labs</p>
+              {(curriculum?.uploadedResources || [])
+                .filter((r) => r.target_tab === 'science')
+                .map((r) => (
+                  <a
+                    key={r.id}
+                    href={r.file_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-bold hover:border-[#0d7377]"
+                  >
+                    <span className="truncate flex items-center gap-1.5">
+                      <FileText className="h-3.5 w-3.5 text-[#0d7377]" /> {r.title}
+                    </span>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                  </a>
+                ))}
             </div>
           )}
         </SpringCard>

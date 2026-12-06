@@ -1,23 +1,24 @@
 import React, { useState, useEffect } from 'react';
 import { X, ArrowRight, ChevronDown } from 'lucide-react';
 import { SpringModal, SpringButton } from './SpringPrimitives';
+import { coerceGrade, gradeShort } from '../lib/api';
 
 export function SelectClassModal({ isOpen, onClose, gradesOverview, currentGrade, onSelectGrade }) {
-  const [selected, setSelected] = useState(currentGrade || 4);
+  const [selected, setSelected] = useState(coerceGrade(currentGrade, 4));
 
   useEffect(() => {
-    setSelected(currentGrade || 4);
+    setSelected(coerceGrade(currentGrade, 4));
   }, [currentGrade, isOpen]);
 
   const handleContinue = () => {
-    onSelectGrade(Number(selected));
+    onSelectGrade(coerceGrade(selected, 4));
     onClose();
   };
 
   return (
     <SpringModal isOpen={isOpen} onClose={onClose} maxWidth="max-w-md">
       <div className="bg-[var(--surface)] text-[var(--ink)]">
-        {/* Crisp Deep Teal Header matching uploaded UI screenshot */}
+        {/* Crisp Deep Teal Header matching uploaded Select Class UI screenshot */}
         <div className="flex items-center justify-between bg-[#0d7377] px-6 py-4 text-white">
           <h2 className="text-lg font-extrabold tracking-tight">Select Class</h2>
           <button
@@ -30,49 +31,49 @@ export function SelectClassModal({ isOpen, onClose, gradesOverview, currentGrade
           </button>
         </div>
 
-        {/* Clean White Body */}
-        <div className="p-6">
+        {/* Clean Body */}
+        <div className="p-5 sm:p-6">
           <label htmlFor="cambridge-class-select" className="mb-2 block text-sm font-bold text-[var(--ink)]">
-            Class (Cambridge Grades 1–9)
+            Class (Cambridge KG 1 – Grade 9)
           </label>
           <div className="relative">
             <select
               id="cambridge-class-select"
               name="cambridgeClass"
               value={selected}
-              onChange={(e) => setSelected(Number(e.target.value))}
+              onChange={(e) => setSelected(coerceGrade(e.target.value, 4))}
               className="w-full appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 pr-10 text-sm font-semibold text-[var(--ink)] outline-none focus:border-[#0d7377] focus:ring-2 focus:ring-[#0d7377]/20"
             >
               {(gradesOverview || []).map((g) => (
                 <option key={g.grade} value={g.grade}>
-                  {g.label} — {g.band} (Stage {g.grade})
+                  {g.label} — {g.band} ({g.cefr})
                 </option>
               ))}
             </select>
             <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--muted)]" />
           </div>
 
-          {/* Kid-friendly 1-tap Grade Grid */}
+          {/* Kid-friendly 1-tap Class Badges (KG1 - G9) */}
           <div className="mt-4">
             <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
-              Or tap a grade badge:
+              Or tap a class badge:
             </p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
               {(gradesOverview || []).map((g) => {
-                const active = Number(selected) === g.grade;
+                const active = selected === g.grade;
                 return (
                   <button
                     key={g.grade}
                     type="button"
                     onClick={() => setSelected(g.grade)}
-                    className={`flex items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition ${
+                    className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-bold transition ${
                       active
                         ? 'border-[#0d7377] bg-[#0d7377] text-white shadow-sm'
                         : 'border-[var(--border)] bg-[var(--surface-soft)] text-[var(--ink)] hover:border-[#0d7377]/60'
                     }`}
                   >
                     <span>{g.emoji}</span>
-                    <span>G{g.grade}</span>
+                    <span>{g.shortLabel || gradeShort(g.grade)}</span>
                   </button>
                 );
               })}

@@ -40,7 +40,7 @@ export function VisualLabTab({ activeGrade, audioEnabled }) {
 
           <div className="flex flex-wrap gap-2">
             {[
-              { id: 'tenframe', label: '🧮 Ten-Frame (G1–3)' },
+              { id: 'tenframe', label: '🧮 Ten-Frame (KG1–G3)' },
               { id: 'fractions', label: '🍕 Fractions & Angles (G4–6)' },
               { id: 'grapher', label: '📈 Linear Grapher (G7–9)' }
             ].map((t) => (
