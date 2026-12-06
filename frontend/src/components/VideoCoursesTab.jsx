@@ -28,7 +28,7 @@ import {
 import { MathVisuals } from './MathVisuals';
 import { gradeLabel, gradeShort } from '../lib/api';
 import { useI18n } from '../lib/i18n';
-import { speakText, stopSpeaking, playChime } from '../lib/speech';
+import { speakText, stopSpeaking, playChime, unlockAudio } from '../lib/speech';
 
 const GRADE_BADGE_COLORS = [
   '#e67e22', '#0d9488', '#00a99d', '#f59e0b', '#e11d48', '#2563eb', '#7c3aed',
@@ -61,13 +61,14 @@ export function VideoCoursesTab({
   const [selectedKeyword, setSelectedKeyword] = useState(null);
   const [completedToast, setCompletedToast] = useState('');
   const lastSpokenIdxRef = useRef(-1);
+  const videoRef = useRef(null);
 
   const topics = curriculum?.topics || [];
   const allSkills = topics.flatMap((t) => t.skills);
   const watchedCount = allSkills.filter((s) => skillProgress?.[s.id]?.video_completed).length;
 
   useEffect(() => {
-    if (!activeVideo || !isPlaying) return;
+    if (!activeVideo || !isPlaying || activeVideo.videoUrl) return;
 
     const intervalMs = 250;
     const timer = setInterval(() => {
@@ -79,6 +80,7 @@ export function VideoCoursesTab({
         if (!checkpointAnswered && prev < cpSec && next >= cpSec) {
           setIsPlaying(false);
           stopSpeaking();
+          playChime('step', audioEnabled);
           return cpSec;
         }
 
@@ -93,25 +95,35 @@ export function VideoCoursesTab({
     }, intervalMs);
 
     return () => clearInterval(timer);
-  }, [activeVideo, isPlaying, speed, checkpointAnswered]);
+  }, [activeVideo, isPlaying, speed, checkpointAnswered, audioEnabled]);
 
-  // Speak subtitle lines automatically as video advances
+  // Speak subtitle lines automatically as interactive whiteboard advances
   useEffect(() => {
-    if (!activeVideo || !isPlaying || !audioEnabled) return;
+    if (!activeVideo || !isPlaying || !audioEnabled || activeVideo.videoUrl) return;
     const steps = activeVideo.subtitleSteps || [];
+    if (!steps.length) return;
     let currentIdx = 0;
     for (let i = 0; i < steps.length; i++) {
       if (currentTime >= steps[i].time) currentIdx = i;
     }
     if (currentIdx !== lastSpokenIdxRef.current) {
       lastSpokenIdxRef.current = currentIdx;
+      if (currentIdx > 0) playChime('step', audioEnabled);
       speakText(steps[currentIdx]?.text || '', { rate: speed, enabled: audioEnabled });
     }
   }, [activeVideo, isPlaying, currentTime, speed, audioEnabled]);
 
+  useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.muted = !audioEnabled;
+      videoRef.current.volume = audioEnabled ? 1.0 : 0;
+      videoRef.current.playbackRate = speed;
+    }
+  }, [audioEnabled, speed, activeVideo]);
+
   const handleOpenVideo = (skill) => {
-    stopSpeaking();
-    lastSpokenIdxRef.current = -1;
+    unlockAudio();
+    playChime('step', audioEnabled);
     setActiveVideo(skill);
     setCurrentTime(0);
     setIsPlaying(true);
@@ -119,6 +131,54 @@ export function VideoCoursesTab({
     setCheckpointChoice(null);
     setSelectedKeyword(null);
     setCompletedToast('');
+
+    const firstText = skill?.subtitleSteps?.[0]?.text || skill?.videoTitle;
+    if (!skill?.videoUrl && firstText && audioEnabled) {
+      lastSpokenIdxRef.current = 0;
+      speakText(firstText, { rate: speed, enabled: true });
+    } else {
+      lastSpokenIdxRef.current = -1;
+      stopSpeaking();
+    }
+  };
+
+  const handleToggleLessonPlay = () => {
+    unlockAudio();
+    if (activeVideo?.videoUrl && videoRef.current) {
+      if (videoRef.current.paused) {
+        videoRef.current.muted = !audioEnabled;
+        videoRef.current.volume = audioEnabled ? 1.0 : 0;
+        videoRef.current.play().catch(() => {});
+        setIsPlaying(true);
+      } else {
+        videoRef.current.pause();
+        setIsPlaying(false);
+      }
+      return;
+    }
+
+    const willReset = currentTime >= (activeVideo?.videoDurationSec || 32);
+    if (willReset) {
+      setCurrentTime(0);
+      setCheckpointAnswered(false);
+      lastSpokenIdxRef.current = -1;
+    }
+
+    const nextPlaying = !isPlaying;
+    setIsPlaying(nextPlaying);
+    if (nextPlaying) {
+      const steps = activeVideo?.subtitleSteps || [];
+      const targetTime = willReset ? 0 : currentTime;
+      let idx = 0;
+      for (let i = 0; i < steps.length; i++) {
+        if (targetTime >= steps[i].time) idx = i;
+      }
+      lastSpokenIdxRef.current = idx;
+      const line = steps[idx]?.text || activeVideo?.videoTitle;
+      if (line) speakText(line, { rate: speed, enabled: audioEnabled });
+    } else {
+      stopSpeaking();
+    }
   };
 
   const handleCloseVideo = () => {
@@ -435,8 +495,15 @@ export function VideoCoursesTab({
                 {activeVideo.videoUrl ? (
                   <div className="my-2 overflow-hidden rounded-2xl bg-black shadow-lg">
                     <video
+                      ref={videoRef}
                       src={activeVideo.videoUrl}
                       controls
+                      autoPlay
+                      playsInline
+                      muted={!audioEnabled}
+                      onPlay={() => setIsPlaying(true)}
+                      onPause={() => setIsPlaying(false)}
+                      onEnded={() => handleFinishVideo(activeVideo.id)}
                       className="w-full max-h-64 mx-auto"
                     />
                   </div>
@@ -541,17 +608,23 @@ export function VideoCoursesTab({
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <SpringButton
-                    onClick={() => {
-                      if (currentTime >= activeVideo.videoDurationSec) {
-                        setCurrentTime(0);
-                        setCheckpointAnswered(false);
-                      }
-                      setIsPlaying((p) => !p);
-                    }}
+                    onClick={handleToggleLessonPlay}
                     className="inline-flex items-center gap-2 rounded-full bg-[#132645] px-4 py-2 text-xs font-bold text-white"
                   >
                     {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                    <span>{isPlaying ? 'Pause' : currentTime >= activeVideo.videoDurationSec ? 'Replay' : 'Play Lesson'}</span>
+                    <span>{isPlaying ? (isAr ? 'إيقاف مؤقت' : 'Pause') : currentTime >= activeVideo.videoDurationSec ? (isAr ? 'إعادة التشغيل' : 'Replay') : (isAr ? 'تشغيل الدرس' : 'Play Lesson')}</span>
+                  </SpringButton>
+
+                  <SpringButton
+                    onClick={() => {
+                      const voiceText = currentSubtitle?.text || activeVideo.example?.prompt || activeVideo.videoTitle;
+                      playChime('step', true);
+                      speakText(voiceText, { rate: speed, enabled: true });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#0d7377] px-3.5 py-2 text-xs font-extrabold text-white shadow-xs"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                    <span>{isAr ? 'استمع للشرح' : 'Hear Voice'}</span>
                   </SpringButton>
 
                   <SpringButton

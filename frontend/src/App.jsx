@@ -29,7 +29,7 @@ import {
 } from 'lucide-react';
 import { api, coerceGrade, FALLBACK_GRADES_OVERVIEW } from './lib/api';
 import { I18nProvider, useI18n } from './lib/i18n';
-import { speakText } from './lib/speech';
+import { speakText, playChime, attachAudioUnlockListeners } from './lib/speech';
 import {
   SpringButton,
   SpringModal,
@@ -150,6 +150,10 @@ function AppShell({ uiLang, setUiLang }) {
   const darkTheme = profile.theme_mode === 'dark';
   const arabicHints = isAr || profile.arabic_hints !== false;
   const audioEnabled = profile.audio_enabled !== false;
+
+  useEffect(() => {
+    attachAudioUnlockListeners();
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkTheme);
@@ -554,11 +558,15 @@ function AppShell({ uiLang, setUiLang }) {
               {darkTheme ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
             </SpringButton>
 
-            {/* Voice Audio */}
+            {/* Voice Audio (Always visible on Mobile & Desktop) */}
             <SpringButton
-              onClick={() => togglePref('audio_enabled', !audioEnabled)}
+              onClick={() => {
+                const nextAudio = !audioEnabled;
+                togglePref('audio_enabled', nextAudio);
+                if (nextAudio) playChime('step', true);
+              }}
               aria-label="Toggle voice audio"
-              className={`hidden sm:flex h-9 w-9 items-center justify-center rounded-xl border ${
+              className={`flex h-9 w-9 items-center justify-center rounded-xl border ${
                 audioEnabled
                   ? 'border-teal-300 bg-teal-50 dark:bg-teal-900/40 text-[#0d7377] dark:text-teal-200'
                   : 'border-[var(--border)] text-[var(--muted)]'

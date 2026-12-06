@@ -2,8 +2,9 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { animated, useSpring } from '@react-spring/web';
 import { RotateCcw, Sparkles, Volume2, Zap, Anchor } from 'lucide-react';
 import { SpringCard, SpringButton, SpringCelebrationBurst } from './SpringPrimitives';
-import { api, gradeLabel } from '../lib/api';
-import { speakText, playChime } from '../lib/speech';
+import { api } from '../lib/api';
+import { useI18n } from '../lib/i18n';
+import { speakText, playChime, unlockAudio } from '../lib/speech';
 
 function FloatingBubble({ children, selected, matched, onClick, index }) {
   const [hovered, setHovered] = useState(false);
@@ -46,6 +47,7 @@ function FloatingBubble({ children, selected, matched, onClick, index }) {
 }
 
 export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved }) {
+  const { isAr, tGrade } = useI18n();
   const [mode, setMode] = useState('bubbles'); // 'bubbles' | 'dhow' | 'sprint'
   const [burstKey, setBurstKey] = useState(0);
 
@@ -72,6 +74,8 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
 
   const handlePickBubble = async (side, pairId) => {
     if (matchedIds.includes(pairId)) return;
+    unlockAudio();
+    playChime('tap', audioEnabled);
     const nextL = side === 'left' ? pairId : selectedLeft;
     const nextR = side === 'right' ? pairId : selectedRight;
     if (side === 'left') setSelectedLeft(pairId);
@@ -85,9 +89,14 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
         setSelectedLeft(null);
         setSelectedRight(null);
         if (updated.length === pairs.length) {
+          playChime('star', audioEnabled);
           setBurstKey((k) => k + 1);
-          const res = await api.submitGame({ gameId: 'word-bubbles', grade: activeGrade, score: 100, starsEarned: 3 });
-          onGameSaved(res.state);
+          try {
+            const res = await api.submitGame({ gameId: 'word-bubbles', grade: activeGrade, score: 100, starsEarned: 3 });
+            if (res?.state) onGameSaved(res.state);
+          } catch {
+            // Offline safe
+          }
         }
       } else {
         playChime('error', audioEnabled);
@@ -125,6 +134,8 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
 
   const handleAddCrate = (item) => {
     if (sailed || deckItems.includes(item)) return;
+    unlockAudio();
+    playChime('tap', audioEnabled);
     setDeckItems((prev) => [...prev, item]);
     setDhowMessage('');
   };
@@ -136,8 +147,12 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
       setSailed(true);
       setBurstKey((k) => k + 1);
       setDhowMessage('⚓ Full sail ahead! Perfect Cambridge order! +2 ⭐');
-      const res = await api.submitGame({ gameId: 'dhow-builder', grade: activeGrade, score: 100, starsEarned: 2 });
-      onGameSaved(res.state);
+      try {
+        const res = await api.submitGame({ gameId: 'dhow-builder', grade: activeGrade, score: 100, starsEarned: 2 });
+        if (res?.state) onGameSaved(res.state);
+      } catch {
+        // Offline safe
+      }
     } else {
       playChime('error', audioEnabled);
       setDhowMessage('Not quite in order yet — click Reset crates and try again!');
@@ -175,6 +190,8 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
   }, [sprintRunning, sprintTime]);
 
   const startSprint = () => {
+    unlockAudio();
+    playChime('step', audioEnabled);
     setSprintScore(0);
     setSprintTime(30);
     setSprintQ(generateSprintQ());
@@ -199,9 +216,30 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
       {/* 3 Game Switcher Cards */}
       <div className="grid gap-3 md:grid-cols-3">
         {[
-          { id: 'bubbles', icon: '🔵', badge: 'ALL GRADES', title: 'Anti-Gravity Bubbles', desc: 'Pop matching pairs', activeBg: 'bg-[#0d7377]' },
-          { id: 'dhow', icon: '⛵', badge: 'ORDERING', title: 'Dhow Order Builder', desc: 'Order crates to sail!', activeBg: 'bg-[#132645]' },
-          { id: 'sprint', icon: '⚡', badge: `GRADE ${activeGrade}`, title: 'Fluency Sprint Pop', desc: '30-second speed boost', activeBg: 'bg-[#8f1d21]' }
+          {
+            id: 'bubbles',
+            icon: '🔵',
+            badge: isAr ? 'جميع الصفوف' : 'ALL GRADES',
+            title: isAr ? 'فقاعات المطابقة العائمة' : 'Floating Match Bubbles',
+            desc: isAr ? 'طابق الأزواج الصحيحة' : 'Pop matching pairs',
+            activeBg: 'bg-[#0d7377]'
+          },
+          {
+            id: 'dhow',
+            icon: '⛵',
+            badge: isAr ? 'الترتيب' : 'ORDERING',
+            title: isAr ? 'بناء القارب المرتب' : 'Dhow Order Builder',
+            desc: isAr ? 'رتّب الصناديق للإبحار!' : 'Order crates to sail!',
+            activeBg: 'bg-[#132645]'
+          },
+          {
+            id: 'sprint',
+            icon: '⚡',
+            badge: tGrade(activeGrade),
+            title: isAr ? 'سباق السرعة الذهنية' : 'Fluency Sprint Pop',
+            desc: isAr ? 'تحدي ٣٠ ثانية' : '30-second speed boost',
+            activeBg: 'bg-[#8f1d21]'
+          }
         ].map((g) => {
           const active = mode === g.id;
           return (
@@ -225,13 +263,19 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
         })}
       </div>
 
-      {/* Mode 1: Anti-Gravity Bubbles */}
+      {/* Mode 1: Floating Match Bubbles */}
       {mode === 'bubbles' && (
         <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-extrabold">🔵 Anti-Gravity Math & Concept Bubbles</h2>
-              <p className="text-xs text-[var(--muted)]">Tap a blue question bubble, then tap its matching gold answer bubble!</p>
+              <h2 className="text-lg font-extrabold">
+                {isAr ? '🔵 فقاعات الرياضيات والمفاهيم العائمة' : '🔵 Floating Math & Concept Bubbles'}
+              </h2>
+              <p className="text-xs text-[var(--muted)]">
+                {isAr
+                  ? 'اضغط على فقاعة السؤال الزرقاء ثم على فقاعة الإجابة الذهبية المطابقة!'
+                  : 'Tap a blue question bubble, then tap its matching gold answer bubble!'}
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-amber-100 dark:bg-amber-900/40 px-3.5 py-1.5 text-xs font-extrabold text-amber-800 dark:text-amber-200">
@@ -396,7 +440,7 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
         <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-6 text-center space-y-5">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-extrabold flex items-center gap-2">
-              <Zap className="h-5 w-5 text-amber-500" /> Fluency Sprint ({gradeLabel(activeGrade)})
+              <Zap className="h-5 w-5 text-amber-500" /> {isAr ? `سباق السرعة الذهنية (${tGrade(activeGrade)})` : `Fluency Sprint (${tGrade(activeGrade)})`}
             </h2>
             <div className="flex items-center gap-3 text-sm font-extrabold">
               <span className="rounded-full bg-amber-100 dark:bg-amber-900/40 px-3 py-1 text-amber-800 dark:text-amber-200">
