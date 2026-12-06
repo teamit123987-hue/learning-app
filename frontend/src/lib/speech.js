@@ -1,23 +1,116 @@
-// Shared Web Audio & Speech Synthesis engine designed for desktop & mobile browsers.
-// Reuses a single AudioContext (avoiding Chromium's 6-context cap) and safely sequences
-// speechSynthesis calls so cancel() never swallows new utterances.
+// Cross-platform Audio & Voice engine compatible with Desktop Browsers,
+// Mobile Browsers, and Median.co (GoNative) Android WebView / iOS WKWebView wrappers.
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 let sharedAudioCtx = null;
+let sharedChimeAudioEl = null;
+let sharedVoiceAudioEl = null;
 let audioUnlockAttached = false;
 let activeUtterance = null;
 let pendingSpeakTimer = null;
 let chromeResumeTimer = null;
 let cachedVoices = [];
+let cloudTtsAvailable = null;
+let cloudTtsChecked = false;
+const cachedWavUrls = {};
 
-function loadVoices() {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
-  try {
-    const list = window.speechSynthesis.getVoices() || [];
-    if (list.length > 0) cachedVoices = list;
-    return cachedVoices;
-  } catch {
-    return [];
+// 1-sample silent WAV used to unlock Android WebView / iOS WKWebView HTML5 <audio> on first tap
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+function buildWavBlobUrl(freqs, dur = 0.16, step = 0.07, wave = 'sine', vol = 0.25) {
+  if (typeof window === 'undefined' || typeof Blob === 'undefined') return null;
+  const sampleRate = 22050;
+  const totalSec = Math.max(0.15, (freqs.length - 1) * step + dur + 0.06);
+  const numSamples = Math.floor(sampleRate * totalSec);
+  const samples = new Float32Array(numSamples);
+
+  freqs.forEach((freq, idx) => {
+    const startSec = idx * step;
+    const i0 = Math.floor(startSec * sampleRate);
+    const i1 = Math.min(numSamples, Math.floor((startSec + dur) * sampleRate));
+    const fadeInSamples = Math.max(1, Math.floor(0.01 * sampleRate));
+    const fadeOutSamples = Math.max(1, Math.floor(0.045 * sampleRate));
+
+    for (let i = i0; i < i1; i++) {
+      const localIdx = i - i0;
+      const t = localIdx / sampleRate;
+      const raw =
+        wave === 'triangle'
+          ? 2 * Math.abs(2 * (t * freq - Math.floor(t * freq + 0.5))) - 1
+          : wave === 'sawtooth'
+          ? 2 * (t * freq - Math.floor(t * freq + 0.5))
+          : Math.sin(2 * Math.PI * freq * t);
+
+      let env = 1;
+      if (localIdx < fadeInSamples) {
+        env = localIdx / fadeInSamples;
+      } else if (i1 - i < fadeOutSamples) {
+        env = Math.max(0, (i1 - i) / fadeOutSamples);
+      }
+      samples[i] = Math.max(-0.95, Math.min(0.95, samples[i] + raw * vol * env));
+    }
+  });
+
+  const buffer = new ArrayBuffer(44 + numSamples * 2);
+  const view = new DataView(buffer);
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+
+  writeStr(0, 'RIFF');
+  view.setUint32(4, 36 + numSamples * 2, true);
+  writeStr(8, 'WAVE');
+  writeStr(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, 'data');
+  view.setUint32(40, numSamples * 2, true);
+
+  for (let i = 0; i < numSamples; i++) {
+    view.setInt16(44 + i * 2, Math.round(samples[i] * 32767), true);
   }
+
+  return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+}
+
+function getWavPresetUrl(type) {
+  if (cachedWavUrls[type]) return cachedWavUrls[type];
+  const presets = {
+    tap: { freqs: [660], dur: 0.08, step: 0, wave: 'sine', vol: 0.25 },
+    step: { freqs: [523.25, 783.99], dur: 0.16, step: 0.07, wave: 'sine', vol: 0.28 },
+    success: { freqs: [523.25, 659.25, 783.99], dur: 0.22, step: 0.08, wave: 'triangle', vol: 0.3 },
+    star: { freqs: [587.33, 739.99, 880, 1174.66], dur: 0.24, step: 0.07, wave: 'triangle', vol: 0.32 },
+    error: { freqs: [300, 230], dur: 0.2, step: 0.1, wave: 'sawtooth', vol: 0.22 }
+  };
+  const cfg = presets[type] || presets.success;
+  const url = buildWavBlobUrl(cfg.freqs, cfg.dur, cfg.step, cfg.wave, cfg.vol);
+  if (url) cachedWavUrls[type] = url;
+  return url;
+}
+
+function getSharedChimeAudio() {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  if (!sharedChimeAudioEl) {
+    sharedChimeAudioEl = new Audio();
+    sharedChimeAudioEl.preload = 'auto';
+  }
+  return sharedChimeAudioEl;
+}
+
+function getSharedVoiceAudio() {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+  if (!sharedVoiceAudioEl) {
+    sharedVoiceAudioEl = new Audio();
+    sharedVoiceAudioEl.preload = 'auto';
+  }
+  return sharedVoiceAudioEl;
 }
 
 function getSharedAudioCtx() {
@@ -30,17 +123,74 @@ function getSharedAudioCtx() {
   return sharedAudioCtx;
 }
 
+function loadVoices() {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  try {
+    const list = window.speechSynthesis.getVoices() || [];
+    if (list.length > 0) cachedVoices = list;
+    return cachedVoices;
+  } catch {
+    return [];
+  }
+}
+
+async function checkCloudTtsStatus() {
+  if (cloudTtsChecked) return Boolean(cloudTtsAvailable);
+  cloudTtsChecked = true;
+  try {
+    const res = await fetch(`${API_BASE}/tts/status`);
+    if (res.ok) {
+      const data = await res.json();
+      cloudTtsAvailable = Boolean(data?.available);
+    } else {
+      cloudTtsAvailable = false;
+    }
+  } catch {
+    cloudTtsAvailable = false;
+  }
+  return cloudTtsAvailable;
+}
+
+export function isMedianWebView() {
+  if (typeof window === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return Boolean(
+    window.median ||
+      window.gonative ||
+      /; wv\b/i.test(ua) ||
+      /gonative|median/i.test(ua)
+  );
+}
+
+export function hasSpokenVoiceSupport() {
+  if (cloudTtsAvailable) return true;
+  if (typeof window === 'undefined') return false;
+  if (window.median?.tts?.speak || window.gonative?.tts?.speak) return true;
+  if (!('speechSynthesis' in window)) return false;
+  if (isMedianWebView() && loadVoices().length === 0) return false;
+  return true;
+}
+
 export function unlockAudio() {
   try {
     const ctx = getSharedAudioCtx();
     if (ctx && ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
+    const el = getSharedChimeAudio();
+    if (el && !el.dataset?.unlocked) {
+      el.src = SILENT_WAV_DATA_URI;
+      el.volume = 0.01;
+      el.play()
+        .then(() => {
+          el.dataset.unlocked = '1';
+          el.volume = 1.0;
+        })
+        .catch(() => {});
+    }
     loadVoices();
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      if (window.speechSynthesis.paused) {
-        window.speechSynthesis.resume();
-      }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.paused) {
+      window.speechSynthesis.resume();
     }
   } catch {
     // Ignore unsupported environments
@@ -58,6 +208,8 @@ export function attachAudioUnlockListeners() {
   window.addEventListener('pointerdown', handleFirstGesture, { passive: true });
   window.addEventListener('touchstart', handleFirstGesture, { passive: true });
   window.addEventListener('keydown', handleFirstGesture, { passive: true });
+
+  checkCloudTtsStatus();
 
   if ('speechSynthesis' in window) {
     loadVoices();
@@ -91,10 +243,74 @@ function clearTimers() {
   }
 }
 
+function playChimeViaWebAudio(type) {
+  try {
+    const ctx = getSharedAudioCtx();
+    if (!ctx) return;
+
+    const triggerNotes = () => {
+      const now = ctx.currentTime;
+      const presets = {
+        tap: { freqs: [660], dur: 0.08, step: 0, wave: 'sine', vol: 0.16 },
+        step: { freqs: [523.25, 783.99], dur: 0.16, step: 0.07, wave: 'sine', vol: 0.2 },
+        success: { freqs: [523.25, 659.25, 783.99], dur: 0.24, step: 0.08, wave: 'triangle', vol: 0.22 },
+        star: { freqs: [587.33, 739.99, 880, 1174.66], dur: 0.26, step: 0.07, wave: 'triangle', vol: 0.24 },
+        error: { freqs: [300, 230], dur: 0.22, step: 0.1, wave: 'sawtooth', vol: 0.16 }
+      };
+      const cfg = presets[type] || presets.success;
+      cfg.freqs.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const startAt = now + i * cfg.step;
+        osc.type = cfg.wave;
+        osc.frequency.setValueAtTime(freq, startAt);
+        gain.gain.setValueAtTime(0.0001, startAt);
+        gain.gain.linearRampToValueAtTime(cfg.vol, startAt + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startAt + cfg.dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(startAt);
+        osc.stop(startAt + cfg.dur + 0.02);
+      });
+    };
+
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(triggerNotes).catch(() => {});
+    } else {
+      triggerNotes();
+    }
+  } catch {
+    // Ignore
+  }
+}
+
+export function playChime(type = 'success', enabled = true) {
+  if (!enabled || typeof window === 'undefined') return;
+  try {
+    // Primary for Android WebView / Median.co STREAM_MUSIC: play crisp cached WAV through HTML5 Audio
+    const wavUrl = getWavPresetUrl(type);
+    const el = getSharedChimeAudio();
+    if (wavUrl && el) {
+      el.pause();
+      el.src = wavUrl;
+      el.currentTime = 0;
+      el.volume = 1.0;
+      const p = el.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => playChimeViaWebAudio(type));
+      }
+      return;
+    }
+  } catch {
+    // Fallback to Web Audio API below
+  }
+  playChimeViaWebAudio(type);
+}
+
 export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}) {
   unlockAudio();
 
-  if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) {
+  if (!enabled || typeof window === 'undefined') {
     if (onEnd) onEnd();
     return;
   }
@@ -112,119 +328,137 @@ export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}
     return;
   }
 
+  const hasArabic = /[\u0600-\u06FF]/.test(cleanText);
+  const resolvedLang = lang || (hasArabic ? 'ar-SA' : 'en-GB');
+
+  // 1. Median.co / GoNative native TTS bridge if present in APK/IPA
   try {
-    clearTimers();
-    const synth = window.speechSynthesis;
-    const hasArabic = /[\u0600-\u06FF]/.test(cleanText);
-    const resolvedLang = lang || (hasArabic ? 'ar-SA' : 'en-GB');
-
-    const startSpeech = () => {
-      try {
-        synth.resume();
-        const utter = new SpeechSynthesisUtterance(cleanText);
-        utter.lang = resolvedLang;
-        utter.rate = Math.max(0.5, Math.min(2.0, Number(rate) || 1.0));
-        utter.pitch = 1.04;
-        utter.volume = 1.0;
-
-        const chosenVoice = pickBestVoice(resolvedLang);
-        if (chosenVoice) utter.voice = chosenVoice;
-
-        activeUtterance = utter;
-
-        const finish = () => {
-          if (chromeResumeTimer) {
-            clearInterval(chromeResumeTimer);
-            chromeResumeTimer = null;
-          }
-          if (activeUtterance === utter) activeUtterance = null;
-          if (onEnd) onEnd();
-        };
-
-        utter.onend = finish;
-        utter.onerror = finish;
-
-        // Workaround for Chromium pausing utterances after ~14 seconds
-        chromeResumeTimer = setInterval(() => {
-          if (!synth.speaking) {
-            clearInterval(chromeResumeTimer);
-            chromeResumeTimer = null;
-            return;
-          }
-          if (synth.paused) synth.resume();
-        }, 3500);
-
-        synth.speak(utter);
-      } catch {
-        if (onEnd) onEnd();
-      }
-    };
-
-    // Only cancel when speech is actually queued/active; delay 55ms so Chromium doesn't drop next utterance
-    if (synth.speaking || synth.pending) {
-      synth.cancel();
-      pendingSpeakTimer = setTimeout(startSpeech, 55);
-    } else {
-      startSpeech();
+    const medianTts = window.median?.tts || window.gonative?.tts;
+    if (medianTts && typeof medianTts.speak === 'function') {
+      medianTts.speak({ text: cleanText, language: resolvedLang, rate });
+      if (onEnd) onEnd();
+      return;
     }
   } catch {
-    if (onEnd) onEnd();
+    // Continue to next engine
   }
+
+  // 2. Cloud MP3 TTS via /api/tts when configured (works inside all WebViews including Median.co)
+  if (cloudTtsAvailable) {
+    try {
+      const vAudio = getSharedVoiceAudio();
+      if (vAudio) {
+        vAudio.pause();
+        vAudio.src = `${API_BASE}/tts?text=${encodeURIComponent(cleanText)}&lang=${encodeURIComponent(resolvedLang)}`;
+        vAudio.playbackRate = Math.max(0.65, Math.min(1.5, Number(rate) || 1.0));
+        vAudio.volume = 1.0;
+        vAudio.onended = () => {
+          if (onEnd) onEnd();
+        };
+        vAudio.onerror = () => {
+          playChime('step', true);
+          if (onEnd) onEnd();
+        };
+        vAudio.play().catch(() => {
+          playChime('step', true);
+          if (onEnd) onEnd();
+        });
+        return;
+      }
+    } catch {
+      // Continue to browser SpeechSynthesis
+    }
+  }
+
+  // 3. Browser Web Speech API (Desktop / Mobile Chrome & Safari)
+  if ('speechSynthesis' in window) {
+    try {
+      clearTimers();
+      const synth = window.speechSynthesis;
+      const voices = loadVoices();
+
+      // In Android WebView where speechSynthesis exists as a stub with 0 voices, play audible step cue
+      if (isMedianWebView() && voices.length === 0) {
+        playChime('step', true);
+        if (onEnd) onEnd();
+        return;
+      }
+
+      const startSpeech = () => {
+        try {
+          synth.resume();
+          const utter = new SpeechSynthesisUtterance(cleanText);
+          utter.lang = resolvedLang;
+          utter.rate = Math.max(0.5, Math.min(2.0, Number(rate) || 1.0));
+          utter.pitch = 1.04;
+          utter.volume = 1.0;
+
+          const chosenVoice = pickBestVoice(resolvedLang);
+          if (chosenVoice) utter.voice = chosenVoice;
+
+          activeUtterance = utter;
+
+          const finish = () => {
+            if (chromeResumeTimer) {
+              clearInterval(chromeResumeTimer);
+              chromeResumeTimer = null;
+            }
+            if (activeUtterance === utter) activeUtterance = null;
+            if (onEnd) onEnd();
+          };
+
+          utter.onend = finish;
+          utter.onerror = finish;
+
+          chromeResumeTimer = setInterval(() => {
+            if (!synth.speaking) {
+              clearInterval(chromeResumeTimer);
+              chromeResumeTimer = null;
+              return;
+            }
+            if (synth.paused) synth.resume();
+          }, 3500);
+
+          synth.speak(utter);
+        } catch {
+          playChime('step', true);
+          if (onEnd) onEnd();
+        }
+      };
+
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+        pendingSpeakTimer = setTimeout(startSpeech, 55);
+      } else {
+        startSpeech();
+      }
+      return;
+    } catch {
+      // Fallback chime below
+    }
+  }
+
+  // 4. Final fallback for silent WebViews: clear HTML5 <audio> WAV cue so taps are never dead-silent
+  playChime('step', true);
+  if (onEnd) onEnd();
 }
 
 export function stopSpeaking() {
   clearTimers();
   activeUtterance = null;
+  if (sharedVoiceAudioEl) {
+    try {
+      sharedVoiceAudioEl.pause();
+      sharedVoiceAudioEl.currentTime = 0;
+    } catch {
+      // Ignore
+    }
+  }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel();
     } catch {
-      // Ignore cleanup errors
+      // Ignore
     }
-  }
-}
-
-export function playChime(type = 'success', enabled = true) {
-  if (!enabled || typeof window === 'undefined') return;
-  try {
-    const ctx = getSharedAudioCtx();
-    if (!ctx) return;
-
-    const triggerNotes = () => {
-      const now = ctx.currentTime;
-      const presets = {
-        tap: { freqs: [660], dur: 0.08, step: 0, wave: 'sine', vol: 0.14 },
-        step: { freqs: [523.25, 783.99], dur: 0.16, step: 0.07, wave: 'sine', vol: 0.18 },
-        success: { freqs: [523.25, 659.25, 783.99], dur: 0.24, step: 0.08, wave: 'triangle', vol: 0.2 },
-        star: { freqs: [587.33, 739.99, 880, 1174.66], dur: 0.26, step: 0.07, wave: 'triangle', vol: 0.22 },
-        error: { freqs: [300, 230], dur: 0.22, step: 0.1, wave: 'sawtooth', vol: 0.14 }
-      };
-      const cfg = presets[type] || presets.success;
-
-      cfg.freqs.forEach((freq, i) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        const startAt = now + i * cfg.step;
-        osc.type = cfg.wave;
-        osc.frequency.setValueAtTime(freq, startAt);
-
-        gain.gain.setValueAtTime(0.0001, startAt);
-        gain.gain.linearRampToValueAtTime(cfg.vol, startAt + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, startAt + cfg.dur);
-
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(startAt);
-        osc.stop(startAt + cfg.dur + 0.02);
-      });
-    };
-
-    if (ctx.state === 'suspended') {
-      ctx.resume().then(triggerNotes).catch(() => {});
-    } else {
-      triggerNotes();
-    }
-  } catch {
-    // AudioContext blocked until gesture or unsupported
   }
 }

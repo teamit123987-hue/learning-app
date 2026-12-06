@@ -460,4 +460,78 @@ router.delete(
   })
 );
 
+router.get('/tts/status', (req, res) => {
+  const hasOpenAI = Boolean(process.env.OPENAI_API_KEY);
+  const hasGoogle = Boolean(process.env.GOOGLE_TTS_API_KEY);
+  res.json({
+    available: hasOpenAI || hasGoogle,
+    provider: hasOpenAI ? 'openai' : hasGoogle ? 'google' : 'device'
+  });
+});
+
+router.get(
+  '/tts',
+  asyncHandler(async (req, res) => {
+    const text = String(req.query.text || '').trim().slice(0, 600);
+    const lang = String(req.query.lang || 'en-GB').trim();
+    if (!text) {
+      return res.status(400).json({ error: 'text query parameter is required' });
+    }
+
+    if (process.env.OPENAI_API_KEY) {
+      const apiRes = await fetch('https://api.openai.com/v1/audio/speech', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o-mini-tts',
+          voice: 'alloy',
+          input: text,
+          response_format: 'mp3'
+        })
+      });
+      if (!apiRes.ok) {
+        return res.status(502).json({ error: 'Cloud TTS provider returned an error' });
+      }
+      const buf = Buffer.from(await apiRes.arrayBuffer());
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.send(buf);
+    }
+
+    if (process.env.GOOGLE_TTS_API_KEY) {
+      const isAr = lang.toLowerCase().startsWith('ar');
+      const apiRes = await fetch(
+        `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(process.env.GOOGLE_TTS_API_KEY)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            input: { text },
+            voice: {
+              languageCode: isAr ? 'ar-XA' : 'en-GB',
+              ssmlGender: 'FEMALE'
+            },
+            audioConfig: { audioEncoding: 'MP3' }
+          })
+        }
+      );
+      if (!apiRes.ok) {
+        return res.status(502).json({ error: 'Google TTS API returned an error' });
+      }
+      const data = await apiRes.json();
+      const buf = Buffer.from(data.audioContent || '', 'base64');
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.send(buf);
+    }
+
+    return res.status(503).json({
+      error: 'Cloud TTS is not configured (set OPENAI_API_KEY or GOOGLE_TTS_API_KEY in environment).'
+    });
+  })
+);
+
 export default router;
