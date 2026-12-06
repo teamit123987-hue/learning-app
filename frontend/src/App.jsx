@@ -21,7 +21,6 @@ import {
   Pencil,
   Cpu,
   Palette,
-  UploadCloud,
   GraduationCap,
   X,
   Star,
@@ -67,17 +66,17 @@ const TABS = [
   { id: 'computing', group: 'CAMBRIDGE STUDIOS', label: 'Computing (0059/0860)', icon: Cpu, guide: 'Explore Binary, Secret Ciphers, Logic Gates & Algorithms (0059 & 0860)!' },
   { id: 'art', group: 'CAMBRIDGE STUDIOS', label: 'Art & Design (0067)', icon: Palette, guide: 'Blend primary paints, create symmetry mosaics & reflect artistically (0067)!' },
   { id: 'science', group: 'CAMBRIDGE STUDIOS', label: 'Science Lab (0097/0893)', icon: FlaskConical, guide: 'Run Cambridge Biology, Chemistry, Physics, and Earth experiments!' },
-  { id: 'lab', group: 'CAMBRIDGE STUDIOS', label: 'Visual Math Lab', icon: Sliders, guide: 'Touch, slide, and explore Ten-Frames, Fractions, Angles, and Linear Graphs!' },
-
-  { id: 'admin', group: 'PORTAL & ADMIN', label: 'Admin Upload Panel', icon: UploadCloud, guide: 'Upload PDFs, videos, questions & lessons straight to Live Supabase (Web + Mobile)!' }
+  { id: 'lab', group: 'CAMBRIDGE STUDIOS', label: 'Visual Math Lab', icon: Sliders, guide: 'Touch, slide, and explore Ten-Frames, Fractions, Angles, and Linear Graphs!' }
 ];
 
 const TAB_GROUPS = [
   'LEARNING MODULES',
   '4 CORE SKILLS (L·R·S·W)',
-  'CAMBRIDGE STUDIOS',
-  'PORTAL & ADMIN'
+  'CAMBRIDGE STUDIOS'
 ];
+
+const isAdminPath = () =>
+  typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/admin';
 
 const OUTFIT_EMOJI = {
   classic_kuma: '🧢',
@@ -93,9 +92,21 @@ export default function App() {
   const [studentState, setStudentState] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  const [isAdminRoute, setIsAdminRoute] = useState(isAdminPath);
   const [inWorkspace, setInWorkspace] = useState(false);
   const [activeTab, setActiveTab] = useState('videos');
   const [selectedSkillId, setSelectedSkillId] = useState(null);
+
+  useEffect(() => {
+    const onPop = () => setIsAdminRoute(isAdminPath());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const exitAdminRoute = () => {
+    window.history.pushState({}, '', '/');
+    setIsAdminRoute(false);
+  };
 
   // Modals & Mobile Drawer
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -178,7 +189,59 @@ export default function App() {
       const res = await api.search(searchQuery);
       setSearchResults(res.results || []);
     }, 150);
-    return () => clearTimeout(t);
+    if (isAdminRoute) {
+    return (
+      <div className="min-h-screen bg-[var(--canvas)] text-[var(--ink)] flex flex-col">
+        <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src="/images/ips-logo.png"
+                alt="International Pioneers School"
+                className="h-10 w-10 shrink-0 rounded-full bg-white p-0.5 object-contain border border-amber-400/50"
+              />
+              <div className="min-w-0">
+                <p className="font-serif-display text-sm sm:text-base font-extrabold truncate">
+                  International Pioneers School • Admin Portal
+                </p>
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#0d7377] dark:text-teal-300">
+                  Curriculum &amp; Resource Manager (/admin)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <SpringButton
+                onClick={exitAdminRoute}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2 text-xs font-extrabold hover:border-[#0d7377]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Student App</span>
+              </SpringButton>
+              <SpringButton
+                onClick={() => togglePref('theme_mode', darkTheme ? 'light' : 'dark')}
+                aria-label="Toggle dark mode"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#132645] text-white"
+              >
+                {darkTheme ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
+              </SpringButton>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+          <AdminPanelTab
+            gradesOverview={gradesOverview}
+            activeGrade={activeGrade}
+            curriculum={curriculum}
+            onContentChanged={refreshCurrentGradeCurriculum}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  return () => clearTimeout(t);
   }, [searchQuery, searchOpen]);
 
   const togglePref = async (key, value) => {
@@ -228,12 +291,116 @@ export default function App() {
   const isComputingArtTab = ['computing', 'art'].includes(activeTab);
 
   if (loading) {
+    if (isAdminRoute) {
     return (
+      <div className="min-h-screen bg-[var(--canvas)] text-[var(--ink)] flex flex-col">
+        <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src="/images/ips-logo.png"
+                alt="International Pioneers School"
+                className="h-10 w-10 shrink-0 rounded-full bg-white p-0.5 object-contain border border-amber-400/50"
+              />
+              <div className="min-w-0">
+                <p className="font-serif-display text-sm sm:text-base font-extrabold truncate">
+                  International Pioneers School • Admin Portal
+                </p>
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#0d7377] dark:text-teal-300">
+                  Curriculum &amp; Resource Manager (/admin)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <SpringButton
+                onClick={exitAdminRoute}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2 text-xs font-extrabold hover:border-[#0d7377]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Student App</span>
+              </SpringButton>
+              <SpringButton
+                onClick={() => togglePref('theme_mode', darkTheme ? 'light' : 'dark')}
+                aria-label="Toggle dark mode"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#132645] text-white"
+              >
+                {darkTheme ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
+              </SpringButton>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+          <AdminPanelTab
+            gradesOverview={gradesOverview}
+            activeGrade={activeGrade}
+            curriculum={curriculum}
+            onContentChanged={refreshCurrentGradeCurriculum}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  return (
       <div className="flex min-h-screen items-center justify-center bg-[var(--canvas)]">
         <div className="text-center space-y-3">
           <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-[#0d7377] border-t-transparent" />
           <p className="font-serif-display text-lg font-bold">Loading IPS Cambridge Portal...</p>
         </div>
+      </div>
+    );
+  }
+
+  if (isAdminRoute) {
+    return (
+      <div className="min-h-screen bg-[var(--canvas)] text-[var(--ink)] flex flex-col">
+        <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src="/images/ips-logo.png"
+                alt="International Pioneers School"
+                className="h-10 w-10 shrink-0 rounded-full bg-white p-0.5 object-contain border border-amber-400/50"
+              />
+              <div className="min-w-0">
+                <p className="font-serif-display text-sm sm:text-base font-extrabold truncate">
+                  International Pioneers School • Admin Portal
+                </p>
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#0d7377] dark:text-teal-300">
+                  Curriculum &amp; Resource Manager (/admin)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <SpringButton
+                onClick={exitAdminRoute}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2 text-xs font-extrabold hover:border-[#0d7377]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Student App</span>
+              </SpringButton>
+              <SpringButton
+                onClick={() => togglePref('theme_mode', darkTheme ? 'light' : 'dark')}
+                aria-label="Toggle dark mode"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#132645] text-white"
+              >
+                {darkTheme ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
+              </SpringButton>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+          <AdminPanelTab
+            gradesOverview={gradesOverview}
+            activeGrade={activeGrade}
+            curriculum={curriculum}
+            onContentChanged={refreshCurrentGradeCurriculum}
+          />
+        </main>
       </div>
     );
   }
@@ -310,20 +477,6 @@ export default function App() {
               <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px]">{gradeShort(activeGrade)}</span>
             </SpringButton>
 
-            {/* Admin Panel Pill */}
-            <SpringButton
-              onClick={() => handleSelectTab('admin')}
-              title="Open Live Admin Upload Panel"
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 sm:px-3.5 py-2 text-xs font-extrabold shadow-sm ${
-                inWorkspace && activeTab === 'admin'
-                  ? 'bg-[#0d7377] text-white'
-                  : 'border border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-200 hover:bg-emerald-100'
-              }`}
-            >
-              <UploadCloud className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Admin Upload</span>
-            </SpringButton>
-
             {/* Arabic Hints Toggle */}
             <SpringButton
               onClick={() => togglePref('arabic_hints', !arabicHints)}
@@ -366,7 +519,7 @@ export default function App() {
               {notifOpen && (
                 <div className="absolute right-0 mt-2 w-72 rounded-2xl card-elevated p-4 z-50 space-y-2.5">
                   <div className="flex items-center justify-between border-b border-[var(--border)] pb-2">
-                    <span className="text-xs font-extrabold">Live Portal Status</span>
+                    <span className="text-xs font-extrabold">Notifications</span>
                     <button type="button" onClick={() => setNotifOpen(false)} className="text-xs font-bold text-[#0d7377]">
                       Close
                     </button>
@@ -376,8 +529,8 @@ export default function App() {
                     <p className="text-[var(--muted)]">{profile.total_stars} Golden Stars • {profile.streak_days}d Streak</p>
                   </div>
                   <div className="rounded-xl bg-[var(--surface-soft)] p-2.5 text-xs">
-                    <p className="font-extrabold">☁️ Live Supabase Sync Active</p>
-                    <p className="text-[var(--muted)]">Admin uploads, audio &amp; progress sync across mobile &amp; desktop!</p>
+                    <p className="font-extrabold">🎬 Cambridge Lessons Ready</p>
+                    <p className="text-[var(--muted)]">Watch {gradeLabel(activeGrade)} videos &amp; practice skills to earn Stars!</p>
                   </div>
                 </div>
               )}
@@ -426,7 +579,6 @@ export default function App() {
             onEnterGrade={(g, tab) => switchGrade(g, tab)}
             onOpenSelectClass={() => setSelectClassOpen(true)}
             onQuickJumpTab={(tab) => switchGrade(activeGrade, tab)}
-            onOpenAdmin={() => switchGrade(activeGrade, 'admin')}
             onSpeak={(txt) => speakText(txt, { enabled: audioEnabled })}
           />
         </main>
@@ -469,7 +621,59 @@ export default function App() {
                 {TABS.filter((t) => t.group === groupName).map((tab) => {
                   const Icon = tab.icon;
                   const active = activeTab === tab.id;
-                  return (
+                  if (isAdminRoute) {
+    return (
+      <div className="min-h-screen bg-[var(--canvas)] text-[var(--ink)] flex flex-col">
+        <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src="/images/ips-logo.png"
+                alt="International Pioneers School"
+                className="h-10 w-10 shrink-0 rounded-full bg-white p-0.5 object-contain border border-amber-400/50"
+              />
+              <div className="min-w-0">
+                <p className="font-serif-display text-sm sm:text-base font-extrabold truncate">
+                  International Pioneers School • Admin Portal
+                </p>
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#0d7377] dark:text-teal-300">
+                  Curriculum &amp; Resource Manager (/admin)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <SpringButton
+                onClick={exitAdminRoute}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2 text-xs font-extrabold hover:border-[#0d7377]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Student App</span>
+              </SpringButton>
+              <SpringButton
+                onClick={() => togglePref('theme_mode', darkTheme ? 'light' : 'dark')}
+                aria-label="Toggle dark mode"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#132645] text-white"
+              >
+                {darkTheme ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
+              </SpringButton>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+          <AdminPanelTab
+            gradesOverview={gradesOverview}
+            activeGrade={activeGrade}
+            curriculum={curriculum}
+            onContentChanged={refreshCurrentGradeCurriculum}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  return (
                     <button
                       key={tab.id}
                       type="button"
@@ -538,7 +742,59 @@ export default function App() {
               {TABS.map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTab === tab.id;
-                return (
+                if (isAdminRoute) {
+    return (
+      <div className="min-h-screen bg-[var(--canvas)] text-[var(--ink)] flex flex-col">
+        <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src="/images/ips-logo.png"
+                alt="International Pioneers School"
+                className="h-10 w-10 shrink-0 rounded-full bg-white p-0.5 object-contain border border-amber-400/50"
+              />
+              <div className="min-w-0">
+                <p className="font-serif-display text-sm sm:text-base font-extrabold truncate">
+                  International Pioneers School • Admin Portal
+                </p>
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#0d7377] dark:text-teal-300">
+                  Curriculum &amp; Resource Manager (/admin)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <SpringButton
+                onClick={exitAdminRoute}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2 text-xs font-extrabold hover:border-[#0d7377]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Student App</span>
+              </SpringButton>
+              <SpringButton
+                onClick={() => togglePref('theme_mode', darkTheme ? 'light' : 'dark')}
+                aria-label="Toggle dark mode"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#132645] text-white"
+              >
+                {darkTheme ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
+              </SpringButton>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+          <AdminPanelTab
+            gradesOverview={gradesOverview}
+            activeGrade={activeGrade}
+            curriculum={curriculum}
+            onContentChanged={refreshCurrentGradeCurriculum}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  return (
                   <button
                     key={tab.id}
                     type="button"
@@ -657,14 +913,6 @@ export default function App() {
                     onStateUpdated={(nextState) => setStudentState(nextState)}
                   />
                 )}
-                {activeTab === 'admin' && (
-                  <AdminPanelTab
-                    gradesOverview={gradesOverview}
-                    activeGrade={activeGrade}
-                    curriculum={curriculum}
-                    onContentChanged={refreshCurrentGradeCurriculum}
-                  />
-                )}
               </SpringTabPanel>
             </div>
           </main>
@@ -696,7 +944,59 @@ export default function App() {
                 {TABS.filter((t) => t.group === groupName).map((tab) => {
                   const Icon = tab.icon;
                   const active = activeTab === tab.id;
-                  return (
+                  if (isAdminRoute) {
+    return (
+      <div className="min-h-screen bg-[var(--canvas)] text-[var(--ink)] flex flex-col">
+        <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+            <div className="flex items-center gap-3 min-w-0">
+              <img
+                src="/images/ips-logo.png"
+                alt="International Pioneers School"
+                className="h-10 w-10 shrink-0 rounded-full bg-white p-0.5 object-contain border border-amber-400/50"
+              />
+              <div className="min-w-0">
+                <p className="font-serif-display text-sm sm:text-base font-extrabold truncate">
+                  International Pioneers School • Admin Portal
+                </p>
+                <p className="text-[10.5px] font-bold uppercase tracking-wider text-[#0d7377] dark:text-teal-300">
+                  Curriculum &amp; Resource Manager (/admin)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <SpringButton
+                onClick={exitAdminRoute}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2 text-xs font-extrabold hover:border-[#0d7377]"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Student App</span>
+              </SpringButton>
+              <SpringButton
+                onClick={() => togglePref('theme_mode', darkTheme ? 'light' : 'dark')}
+                aria-label="Toggle dark mode"
+                className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#132645] text-white"
+              >
+                {darkTheme ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
+              </SpringButton>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
+          <AdminPanelTab
+            gradesOverview={gradesOverview}
+            activeGrade={activeGrade}
+            curriculum={curriculum}
+            onContentChanged={refreshCurrentGradeCurriculum}
+          />
+        </main>
+      </div>
+    );
+  }
+
+  return (
                     <button
                       key={tab.id}
                       type="button"
@@ -806,7 +1106,7 @@ export default function App() {
             placeholder="Write formulas, reminders, or new English/Science/Computing words here..."
             className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 text-sm outline-none focus:border-[#0d7377]"
           />
-          <p className="text-[11px] font-bold text-[#0d7377]">✓ Synced live to Supabase Database</p>
+          <p className="text-[11px] font-bold text-[#0d7377]">✓ Auto-saved</p>
         </div>
       </SpringModal>
     </div>

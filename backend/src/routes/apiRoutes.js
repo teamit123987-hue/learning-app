@@ -87,7 +87,7 @@ router.get(
         subject: 'math',
         letter: '★',
         title: 'Teacher Uploaded Video & Skill Lessons',
-        cambridgeStrand: 'IPS Live Admin Additions (Supabase)',
+        cambridgeStrand: 'Teacher Resources',
         skills: uploads.customSkills.map((sk, idx) => ({
           id: sk.id,
           code: sk.skill_code,

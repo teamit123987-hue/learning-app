@@ -103,6 +103,23 @@ export const SCIENCE_MODULES = {
         }
       },
       {
+        id: 'sci-che-1',
+        strand: 'Chemistry',
+        cambridgeCode: '1Cm.01 / 1Cp.02',
+        icon: '🧱',
+        title: 'Common Materials & Properties (0097)',
+        summary: 'Wood, plastic, metal, glass, rock, paper, and fabric all have different properties: shiny or dull, flexible or rigid, waterproof or absorbent!',
+        experimentTitle: 'Material Property Sorter',
+        experimentControls: ['Metal Key (Strong)', 'Glass Cup (Transparent)', 'Fabric Scarf (Soft)'],
+        factHint: 'المواد تختلف في خصائصها: صلبة أو مرنة أو شفافة',
+        check: {
+          question: 'Which material is best for a window pane because light passes through it cleanly (1Cp.02)?',
+          choices: ['Clear Glass', 'Thick Wood', 'Heavy Rock'],
+          answer: 'Clear Glass',
+          explanation: 'Glass is transparent and waterproof, making it ideal for windows.'
+        }
+      },
+      {
         id: 'sci-earth-1',
         strand: 'Earth & Space',
         cambridgeCode: '1ESp.01 / 1ESs.02',
@@ -231,6 +248,23 @@ export const SCIENCE_MODULES = {
           choices: ['4 Ω', '36 Ω', '9 Ω'],
           answer: '4 Ω',
           explanation: 'Resistance = 12 ÷ 3 = 4 ohms!'
+        }
+      },
+      {
+        id: 'sci-earth-3',
+        strand: 'Earth & Space',
+        cambridgeCode: '9ESp.01 / 9ESc.01',
+        icon: '🌋',
+        title: 'Tectonic Plates, Carbon Cycle & Space (0893)',
+        summary: 'Convection currents move Earth’s tectonic plates (9ESp.01). The Carbon Cycle moves carbon via photosynthesis, respiration & combustion (9ESc.01), while nebulae act as stellar nurseries (9ESs.03)!',
+        experimentTitle: 'Carbon & Plate Simulator',
+        experimentControls: ['Plate Convection', 'Carbon Photosynthesis', 'Stellar Nebula'],
+        factHint: 'تيارات الحمل تحرك الصفائح التكتونية ودورة الكربون تربط الحياة بالغلاف الجوي',
+        check: {
+          question: 'What drives the slow movement of Earth’s tectonic plates (9ESp.01)?',
+          choices: ['Convection currents in the mantle', 'Ocean rain clouds', 'Lunar tidal waves'],
+          answer: 'Convection currents in the mantle',
+          explanation: 'Heat from Earth’s core creates convection currents in the mantle that move tectonic plates.'
         }
       }
     ]

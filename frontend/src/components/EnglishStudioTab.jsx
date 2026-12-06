@@ -506,7 +506,7 @@ export function EnglishStudioTab({
 
             {speakingCompleted && (
               <p className="rounded-xl bg-emerald-100 dark:bg-emerald-900/40 px-4 py-2.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-200">
-                🌟 Great fluency &amp; pronunciation! +2 Golden Stars saved to Live Supabase DB!
+                🌟 Great fluency &amp; pronunciation! +2 Golden Stars earned!
               </p>
             )}
           </SpringCard>
@@ -623,7 +623,7 @@ export function EnglishStudioTab({
               </SpringButton>
             </div>
             {writingSaved && (
-              <p className="text-xs font-extrabold text-emerald-600">✓ Writing submitted to live Supabase DB! Great job!</p>
+              <p className="text-xs font-extrabold text-emerald-600">✓ Writing submitted! Great job!</p>
             )}
           </SpringCard>
         </div>
@@ -634,7 +634,7 @@ export function EnglishStudioTab({
         <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-5 sm:p-6 space-y-4 border-l-4 border-l-[#0d7377]">
           <div className="flex items-center justify-between gap-2">
             <h3 className="font-serif-display text-lg font-bold flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[#b8862b]" /> Teacher Uploaded {subTab.toUpperCase()} Lessons (Live Supabase)
+              <Sparkles className="h-4 w-4 text-[#b8862b]" /> Extra {subTab.toUpperCase()} Lessons
             </h3>
             <span className="rounded-full bg-teal-50 dark:bg-teal-900/40 px-3 py-1 text-[11px] font-bold text-[#0d7377]">
               {gradeLabel(activeGrade)}

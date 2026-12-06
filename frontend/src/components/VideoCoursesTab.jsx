@@ -363,7 +363,7 @@ export function VideoCoursesTab({
       {(curriculum?.uploadedResources || []).filter((r) => r.target_tab === 'videos' || r.target_tab === 'worksheets').length > 0 && (
         <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-5 space-y-3 border-l-4 border-l-[#0d7377]">
           <h3 className="font-serif-display text-lg font-bold flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#b8862b]" /> Teacher Uploaded Materials • {gradeLabel(activeGrade)}
+            <Sparkles className="h-4 w-4 text-[#b8862b]" /> Extra Class Materials • {gradeLabel(activeGrade)}
           </h3>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(curriculum?.uploadedResources || [])

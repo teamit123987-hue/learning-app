@@ -4,13 +4,12 @@ import {
   Volume2,
   ArrowRight,
   Film,
-  Target,
+  FlaskConical,
   Headphones,
   BookOpen,
   Mic,
   Pencil,
   Cpu,
-  UploadCloud,
   GraduationCap,
   Award
 } from 'lucide-react';
@@ -60,7 +59,6 @@ export function LandingHome({
   onEnterGrade,
   onOpenSelectClass,
   onQuickJumpTab,
-  onOpenAdmin,
   onSpeak
 }) {
   const gradeMap = Object.fromEntries((gradesOverview || []).map((g) => [g.grade, g]));
@@ -120,22 +118,13 @@ export function LandingHome({
                 </SpringButton>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <SpringButton
-                  onClick={onOpenSelectClass}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0d7377] px-4 py-2.5 text-xs font-extrabold text-white shadow-md hover:bg-[#0b6165]"
-                >
-                  <GraduationCap className="h-4 w-4" />
-                  <span>Select Class (KG 1 – G9)</span>
-                </SpringButton>
-                <SpringButton
-                  onClick={onOpenAdmin}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-amber-400/15 px-4 py-2.5 text-xs font-extrabold text-amber-200 hover:bg-amber-400/25"
-                >
-                  <UploadCloud className="h-4 w-4" />
-                  <span>Admin Upload Panel</span>
-                </SpringButton>
-              </div>
+              <SpringButton
+                onClick={onOpenSelectClass}
+                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0d7377] px-4 py-2.5 text-xs font-extrabold text-white shadow-md hover:bg-[#0b6165]"
+              >
+                <GraduationCap className="h-4 w-4" />
+                <span>Select Class (KG 1 – Grade 9)</span>
+              </SpringButton>
             </div>
           </div>
 
@@ -185,7 +174,7 @@ export function LandingHome({
             { tab: 'speaking', icon: Mic, label: 'Speaking', sub: 'Voice Mic Coach', cls: 'bg-[#0d7377] text-white' },
             { tab: 'listening', icon: Headphones, label: 'Listening', sub: 'Audio & Check', cls: 'bg-[#b8862b] text-white' },
             { tab: 'computing', icon: Cpu, label: 'Computing & Art', sub: '0059/0860 & 0067', cls: 'bg-indigo-700 text-white' },
-            { tab: 'admin', icon: UploadCloud, label: 'Admin Upload', sub: 'Live Supabase DB', cls: 'bg-emerald-700 text-white' }
+            { tab: 'science', icon: FlaskConical, label: 'Science Lab', sub: '0097 / 0893 Labs', cls: 'bg-emerald-700 text-white' }
           ].map((btn) => {
             const Icon = btn.icon;
             return (

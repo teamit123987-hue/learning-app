@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import {
   UploadCloud,
-  Database,
   CheckCircle2,
   Trash2,
   FileText,
   Film,
-  Headphones,
-  Image as ImageIcon,
   HelpCircle,
   BookOpen,
   FlaskConical,
@@ -177,7 +174,7 @@ export function AdminPanelTab({
       setResArabic('');
       setResExternalUrl('');
       setSelectedFile(null);
-      await notifySuccess(`Uploaded "${resTitle}" directly to Live Supabase Database & Storage!`);
+      await notifySuccess(`Uploaded "${resTitle}" for ${gradeLabel(formGrade)}!`);
     } catch (err) {
       setStatusMsg({ type: 'error', text: err.message });
     } finally {
@@ -205,7 +202,7 @@ export function AdminPanelTab({
       setQAnswer('');
       setQHint('');
       setQExplain('');
-      await notifySuccess(`Question saved live to Supabase for ${gradeLabel(formGrade)}!`);
+      await notifySuccess(`Question saved for ${gradeLabel(formGrade)}!`);
     } catch (err) {
       setStatusMsg({ type: 'error', text: err.message });
     } finally {
@@ -234,7 +231,7 @@ export function AdminPanelTab({
       setEngQuestion('');
       setEngChoices('');
       setEngAnswer('');
-      await notifySuccess(`Added ${engMode.toUpperCase()} lesson "${engTitle}" to Live Supabase!`);
+      await notifySuccess(`Added ${engMode.toUpperCase()} lesson "${engTitle}"!`);
     } catch (err) {
       setStatusMsg({ type: 'error', text: err.message });
     } finally {
@@ -262,7 +259,7 @@ export function AdminPanelTab({
       setStCheckQ('');
       setStCheckChoices('');
       setStCheckAnswer('');
-      await notifySuccess(`Published ${stSubject.toUpperCase()} module "${stTitle}" to Live Supabase!`);
+      await notifySuccess(`Published ${stSubject.toUpperCase()} module "${stTitle}"!`);
     } catch (err) {
       setStatusMsg({ type: 'error', text: err.message });
     } finally {
@@ -293,7 +290,7 @@ export function AdminPanelTab({
       setSkVideoUrl('');
       setSkVideoFile(null);
       setSkStepNote('');
-      await notifySuccess(`New Skill "${skTitle}" saved live to Supabase!`);
+      await notifySuccess(`New Skill "${skTitle}" created!`);
     } catch (err) {
       setStatusMsg({ type: 'error', text: err.message });
     } finally {
@@ -306,7 +303,7 @@ export function AdminPanelTab({
       await api.deleteAdminUpload(kind, id);
       await loadUploads();
       if (onContentChanged) await onContentChanged(formGrade);
-      setStatusMsg({ type: 'success', text: 'Item deleted cleanly from Live Supabase DB.' });
+      setStatusMsg({ type: 'success', text: 'Item deleted.' });
     } catch (err) {
       setStatusMsg({ type: 'error', text: err.message });
     }
@@ -318,18 +315,14 @@ export function AdminPanelTab({
     <div className="space-y-6">
       <SpringCelebrationBurst triggerKey={burstKey} />
 
-      {/* Live Supabase Status Header */}
       <SpringCard hoverLift={false} className="overflow-hidden rounded-3xl card-elevated">
         <div className="bg-[#132645] px-5 sm:px-6 py-5 text-white flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-3 py-1 text-[11px] font-extrabold text-emerald-200 mb-2">
-              <Database className="h-3.5 w-3.5" /> LIVE SUPABASE DB + STORAGE SYNC (NO LOCALSTORAGE)
-            </div>
             <h1 className="font-serif-display text-2xl sm:text-3xl font-bold">
-              IPS Teacher &amp; Admin Upload Portal
+              IPS Admin Content Portal
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 mt-1">
-              Upload Videos, PDFs, Reading/Listening/Speaking/Writing lessons, Practice Questions &amp; Quizzes directly to Live Supabase so mobile &amp; web stay synced.
+              Upload lessons, worksheets, audio, videos and quizzes for KG 1 – Grade 9.
             </p>
           </div>
           <div className="rounded-2xl bg-white/10 p-3 text-xs space-y-1">
@@ -448,7 +441,7 @@ export function AdminPanelTab({
                 />
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="res-file" className="block text-xs font-bold mb-1">Select File from Computer / Mobile (Uploaded to Supabase Storage)</label>
+                <label htmlFor="res-file" className="block text-xs font-bold mb-1">Select File from Computer / Mobile</label>
                 <input
                   id="res-file"
                   name="resFile"
@@ -502,7 +495,7 @@ export function AdminPanelTab({
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl bg-[#0d7377] px-6 py-3 text-sm font-extrabold text-white shadow-md hover:bg-[#09595c] disabled:opacity-50"
                 >
                   <UploadCloud className="h-4 w-4" />
-                  <span>{submitting ? 'Uploading to Live Supabase...' : `Upload to ${gradeLabel(formGrade)} (Live DB)`}</span>
+                  <span>{submitting ? 'Uploading...' : `Upload to ${gradeLabel(formGrade)}`}</span>
                 </SpringButton>
               </div>
             </form>
@@ -604,7 +597,7 @@ export function AdminPanelTab({
                   disabled={submitting}
                   className="inline-flex items-center gap-2 rounded-2xl bg-[#132645] px-6 py-3 text-sm font-extrabold text-white"
                 >
-                  <Plus className="h-4 w-4" /> {submitting ? 'Saving...' : 'Publish Live Question'}
+                  <Plus className="h-4 w-4" /> {submitting ? 'Saving...' : 'Publish Question'}
                 </SpringButton>
               </div>
             </form>
@@ -705,7 +698,7 @@ export function AdminPanelTab({
                   disabled={submitting}
                   className="inline-flex items-center gap-2 rounded-2xl bg-[#b8862b] px-6 py-3 text-sm font-extrabold text-white"
                 >
-                  <Plus className="h-4 w-4" /> {submitting ? 'Saving...' : 'Save Live L·R·S·W Lesson'}
+                  <Plus className="h-4 w-4" /> {submitting ? 'Saving...' : 'Save Lesson'}
                 </SpringButton>
               </div>
             </form>
@@ -793,7 +786,7 @@ export function AdminPanelTab({
                   disabled={submitting}
                   className="inline-flex items-center gap-2 rounded-2xl bg-[#8f1d21] px-6 py-3 text-sm font-extrabold text-white"
                 >
-                  <Plus className="h-4 w-4" /> {submitting ? 'Publishing...' : 'Publish to Live Studio'}
+                  <Plus className="h-4 w-4" /> {submitting ? 'Publishing...' : 'Publish Activity'}
                 </SpringButton>
               </div>
             </form>
@@ -872,7 +865,7 @@ export function AdminPanelTab({
                   disabled={submitting}
                   className="inline-flex items-center gap-2 rounded-2xl bg-[#0d7377] px-6 py-3 text-sm font-extrabold text-white"
                 >
-                  <Plus className="h-4 w-4" /> {submitting ? 'Creating Skill...' : 'Create Video Skill in Live DB'}
+                  <Plus className="h-4 w-4" /> {submitting ? 'Creating Skill...' : 'Create Video Skill'}
                 </SpringButton>
               </div>
             </form>
@@ -880,14 +873,10 @@ export function AdminPanelTab({
         </div>
       </SpringCard>
 
-      {/* Live Supabase Uploaded Content Manager */}
       <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-serif-display text-xl font-bold">Live Uploaded Content Library (Supabase)</h2>
-            <p className="text-xs text-[var(--muted)]">
-              Synced immediately across desktop &amp; mobile devices — zero browser localStorage used.
-            </p>
+            <h2 className="font-serif-display text-xl font-bold">Uploaded Materials</h2>
           </div>
           <div className="flex items-center gap-2">
             <select
@@ -921,7 +910,7 @@ export function AdminPanelTab({
           </p>
           {(uploads.resources || []).length === 0 ? (
             <p className="rounded-2xl bg-[var(--surface-soft)] p-4 text-xs text-[var(--muted)]">
-              No files uploaded yet for this filter. Use the form above to upload PDFs, videos, audio tracks, or images to live Supabase!
+              No files uploaded yet for this class.
             </p>
           ) : (
             <div className="grid gap-2.5 sm:grid-cols-2">
@@ -949,7 +938,7 @@ export function AdminPanelTab({
                       type="button"
                       onClick={() => handleDelete('resource', r.id)}
                       className="rounded-lg bg-rose-100 dark:bg-rose-900/40 p-2 text-rose-700 dark:text-rose-200"
-                      title="Delete from Supabase"
+                      title="Delete item"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
