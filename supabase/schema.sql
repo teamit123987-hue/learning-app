@@ -230,8 +230,12 @@ ALTER TABLE public.student_profiles ADD CONSTRAINT chk_student_active_grade CHEC
 ALTER TABLE public.student_profiles ADD CONSTRAINT chk_student_theme CHECK (theme_mode IN ('light', 'dark'));
 ALTER TABLE public.cambridge_topics ADD CONSTRAINT chk_topics_grade CHECK (grade BETWEEN -1 AND 9);
 ALTER TABLE public.cambridge_topics ADD CONSTRAINT chk_topics_subject CHECK (subject IN ('math', 'science', 'english', 'computing', 'art', 'early_years'));
+ALTER TABLE public.learning_skills ADD COLUMN IF NOT EXISTS video_url TEXT;
+ALTER TABLE public.learning_skills ADD COLUMN IF NOT EXISTS is_custom BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.learning_skills ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 ALTER TABLE public.learning_skills ADD CONSTRAINT chk_skills_grade CHECK (grade BETWEEN -1 AND 9);
 ALTER TABLE public.learning_skills ADD CONSTRAINT chk_skills_subject CHECK (subject IN ('math', 'science', 'english', 'computing', 'art', 'early_years'));
+ALTER TABLE public.skill_progress ADD COLUMN IF NOT EXISTS streak INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE public.learning_resources ADD COLUMN IF NOT EXISTS cambridge_code TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.learning_resources ADD CONSTRAINT chk_res_grade CHECK (grade BETWEEN -1 AND 9);
 ALTER TABLE public.learning_resources ADD CONSTRAINT chk_res_tab CHECK (
@@ -248,6 +252,9 @@ ALTER TABLE public.custom_science_items ADD CONSTRAINT chk_csi_subject CHECK (su
 ALTER TABLE public.custom_english_items ADD COLUMN IF NOT EXISTS cambridge_code TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.custom_english_items ADD CONSTRAINT chk_cei_grade CHECK (grade BETWEEN -1 AND 9);
 ALTER TABLE public.custom_english_items ADD CONSTRAINT chk_cei_mode CHECK (mode IN ('listening', 'reading', 'speaking', 'writing'));
+
+-- Ensure Supabase PostgREST reloads schema cache immediately after migrations
+NOTIFY pgrst, 'reload schema';
 ALTER TABLE public.quiz_attempts ADD CONSTRAINT chk_qa_grade CHECK (grade BETWEEN -1 AND 9);
 ALTER TABLE public.game_scores ADD CONSTRAINT chk_gs_grade CHECK (grade BETWEEN -1 AND 9);
 ALTER TABLE public.study_notes ADD CONSTRAINT chk_sn_grade CHECK (grade BETWEEN -1 AND 9);

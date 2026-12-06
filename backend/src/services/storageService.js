@@ -871,7 +871,7 @@ export async function createCustomSkill(payload) {
     return item;
   }
 
-  await supabase.from('cambridge_topics').upsert(
+  const { error: topicErr } = await supabase.from('cambridge_topics').upsert(
     {
       id: topicId,
       grade,
@@ -884,6 +884,7 @@ export async function createCustomSkill(payload) {
     },
     { onConflict: 'id' }
   );
+  if (topicErr) throw topicErr;
 
   const { data, error } = await supabase.from('learning_skills').insert(row).select().single();
   if (error) throw error;

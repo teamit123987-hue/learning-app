@@ -45,7 +45,12 @@ async function request(path, options = {}) {
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(text || `API error ${res.status}`);
+    let msg = text || `API error ${res.status}`;
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed?.error) msg = parsed.error;
+    } catch {}
+    throw new Error(msg);
   }
   return res.json();
 }
