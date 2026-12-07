@@ -31,7 +31,7 @@ import { VideoThumbnail, buildUploadedVideoPoster } from './VideoThumbnail';
 import { MathVisuals } from './MathVisuals';
 import { gradeLabel, gradeShort } from '../lib/api';
 import { useI18n } from '../lib/i18n';
-import { speakText, stopSpeaking, playChime, unlockAudio } from '../lib/speech';
+import { speakText, stopSpeaking, playChime, unlockAudio, prefetchSpeech } from '../lib/speech';
 
 const GRADE_BADGE_COLORS = [
   '#e67e22', '#0d9488', '#00a99d', '#f59e0b', '#e11d48', '#2563eb', '#7c3aed',
@@ -134,6 +134,13 @@ export function VideoCoursesTab({
     setCompletedToast('');
 
     const firstText = skill?.subtitleSteps?.[0]?.text || skill?.videoTitle;
+    if (!skill?.videoUrl) {
+      const preloadLines = [
+        ...(skill?.subtitleSteps || []).map((st) => st.text),
+        skill?.checkpoint?.question
+      ].filter(Boolean);
+      prefetchSpeech(preloadLines, 'en-GB');
+    }
     if (!skill?.videoUrl && firstText && audioEnabled) {
       lastSpokenIdxRef.current = 0;
       speakText(firstText, { rate: speed, enabled: true });
@@ -553,7 +560,6 @@ export function VideoCoursesTab({
                   <SpringButton
                     onClick={() => {
                       const voiceText = currentSubtitle?.text || activeVideo.example?.prompt || activeVideo.videoTitle;
-                      playChime('step', true);
                       speakText(voiceText, { rate: speed, enabled: true });
                     }}
                     className="inline-flex items-center gap-1.5 rounded-full bg-[#0d7377] px-3.5 py-2 text-xs font-extrabold text-white shadow-xs"

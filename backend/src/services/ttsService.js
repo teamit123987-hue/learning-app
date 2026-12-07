@@ -1,85 +1,20 @@
-// Text-to-Speech synthesis service:
-// 1) Optional FREE Gemini AI Studio TTS (`GEMINI_API_KEY` - no credit card required) -> crystal-clear human WAV
-// 2) Optional FREE ElevenLabs TTS (`ELEVENLABS_API_KEY`) / OpenAI / Google Cloud -> MP3
-// 3) Zero-key built-in WebAssembly eSpeak-NG (`@echogarden/espeak-ng-emscripten`) with warm DSP filter,
-//    slower pedagogical pacing, speaker-wake silence padding, and 206 byte-range WAV streaming.
+// Unified Studio Neural Text-to-Speech service:
+// 1) Warm In-Memory LRU + Persistent Supabase Storage MP3 Cache (`learning-assets/tts-cache/`)
+// 2) Single Consistent Human Studio Voice across ALL English & Arabic (`msedge-tts`:
+//    English `en-GB-SoniaNeural` & Arabic `ar-SA-ZariyahNeural` @ 24kHz 96kbps MP3)
+// 3) Clean Human Neural Cloud Fallbacks (`GEMINI_API_KEY` / `ELEVENLABS_API_KEY` / `OPENAI_API_KEY`)
+// NOTE: Auto-fallback to robotic eSpeak-NG ("horror voice") is intentionally disabled so students
+//       always hear one smooth, consistent human teacher voice across the entire app.
 
-let workerPromise = null;
+import crypto from 'node:crypto';
+import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
+import { supabase, isSupabaseConfigured } from '../config/supabase.js';
+
+const TTS_BUCKET = 'learning-assets';
+const VOICE_VERSION = 'v3-sonia-zariyah';
 const audioCache = new Map();
-const MAX_CACHE_ENTRIES = 250;
-
-async function getEspeakWorker() {
-  if (!workerPromise) {
-    workerPromise = (async () => {
-      const mod = await import('@echogarden/espeak-ng-emscripten');
-      const factory = mod.default || mod;
-      const instance = await factory();
-      return new instance.eSpeakNGWorker();
-    })().catch((err) => {
-      workerPromise = null;
-      throw err;
-    });
-  }
-  return workerPromise;
-}
-
-/**
- * Applies gentle warm speech DSP to raw eSpeak-NG PCM:
- * - Pads 220ms silence at start (so Android WebView MediaPlayer DAC wake-up never clips first syllable)
- * - Removes DC offset & smooths harsh high-frequency formant buzz (~4.2 kHz 1-pole low-pass)
- * - Normalizes safely to 75% peak to avoid mobile speaker clipping
- */
-function smoothAndPadSpeechPcm(chunks, sampleRate = 22050) {
-  let rawLen = 0;
-  for (const ch of chunks) rawLen += ch.length;
-
-  const leadPad = Math.floor(sampleRate * 0.22);
-  const tailPad = Math.floor(sampleRate * 0.16);
-  const floatSamples = new Float32Array(rawLen);
-
-  let idx = 0;
-  let mean = 0;
-  for (const ch of chunks) {
-    for (let i = 0; i < ch.length; i++) {
-      const v = ch[i] / 32768;
-      floatSamples[idx++] = v;
-      mean += v;
-    }
-  }
-  if (rawLen > 0) mean /= rawLen;
-
-  // Gentle 7.2 kHz rolloff preserves consonant clarity (/s/, /t/, /f/) while softening hiss
-  const rc = 1 / (2 * Math.PI * 7200);
-  const dt = 1 / sampleRate;
-  const alpha = dt / (rc + dt);
-
-  let prev = 0;
-  let peak = 0.001;
-  for (let i = 0; i < rawLen; i++) {
-    const centered = floatSamples[i] - mean;
-    prev = prev + alpha * (centered - prev);
-    floatSamples[i] = prev;
-    const abs = Math.abs(prev);
-    if (abs > peak) peak = abs;
-  }
-
-  const gain = Math.min(2.2, 0.75 / peak);
-  const totalSamples = leadPad + rawLen + tailPad;
-  const out = new Int16Array(totalSamples);
-
-  const fadeSamples = Math.min(Math.floor(sampleRate * 0.015), Math.floor(rawLen / 4));
-  for (let i = 0; i < rawLen; i++) {
-    let env = 1;
-    if (fadeSamples > 0) {
-      if (i < fadeSamples) env = i / fadeSamples;
-      else if (rawLen - 1 - i < fadeSamples) env = (rawLen - 1 - i) / fadeSamples;
-    }
-    const val = Math.max(-0.96, Math.min(0.96, floatSamples[i] * gain * env));
-    out[leadPad + i] = Math.round(val * 32767);
-  }
-
-  return out;
-}
+const pendingSynthMap = new Map();
+const MAX_CACHE_ENTRIES = 500;
 
 export function encodePcmBufferToWav(pcmBytes, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
   const header = Buffer.allocUnsafe(44);
@@ -103,12 +38,104 @@ export function encodePcmBufferToWav(pcmBytes, sampleRate = 24000, channels = 1,
   return Buffer.concat([header, pcmBytes]);
 }
 
-function encodeInt16ToWav(int16Arr, sampleRate = 22050) {
-  const pcmBuf = Buffer.allocUnsafe(int16Arr.length * 2);
-  for (let i = 0; i < int16Arr.length; i++) {
-    pcmBuf.writeInt16LE(int16Arr[i], i * 2);
+async function readSupabaseAudioCache(storagePath) {
+  if (!isSupabaseConfigured || !supabase) return null;
+  try {
+    const { data, error } = await supabase.storage.from(TTS_BUCKET).download(storagePath);
+    if (error || !data) return null;
+    const buf = Buffer.from(await data.arrayBuffer());
+    if (buf.length < 256) return null;
+    return { buffer: buf, contentType: 'audio/mpeg', engine: 'supabase-cache' };
+  } catch {
+    return null;
   }
-  return encodePcmBufferToWav(pcmBuf, sampleRate, 1, 16);
+}
+
+function saveSupabaseAudioCacheAsync(storagePath, buffer, contentType = 'audio/mpeg') {
+  if (!isSupabaseConfigured || !supabase || !buffer || buffer.length < 256) return;
+  supabase.storage
+    .from(TTS_BUCKET)
+    .upload(storagePath, buffer, { contentType, cacheControl: '31536000', upsert: true })
+    .catch(() => {});
+}
+
+async function synthesizeEdgeOnce({ cleanText, voiceName, baseRate = 0.94 }) {
+  const tts = new MsEdgeTTS({ connectionTimeoutMs: 7000, synthesisTimeoutMs: 12000 });
+  try {
+    await tts.setMetadata(voiceName, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
+    const { audioStream } = tts.toStream(cleanText, { rate: baseRate });
+    const chunks = [];
+    await new Promise((resolve, reject) => {
+      audioStream.on('data', (chunk) => chunks.push(chunk));
+      audioStream.on('end', resolve);
+      audioStream.on('close', resolve);
+      audioStream.on('error', reject);
+    });
+    const mp3Buf = Buffer.concat(chunks);
+    if (mp3Buf.length < 256) {
+      throw new Error('Edge TTS returned empty MP3 stream');
+    }
+    return mp3Buf;
+  } finally {
+    try {
+      tts.close();
+    } catch {
+      // Ignore WebSocket cleanup error
+    }
+  }
+}
+
+export async function synthesizeEdgeNeuralMp3(text, { lang = 'en-GB' } = {}) {
+  const cleanText = String(text || '').trim().slice(0, 600);
+  if (!cleanText) throw new Error('Text is empty');
+
+  const hasArabic = /[\u0600-\u06FF]/.test(cleanText) || String(lang).toLowerCase().startsWith('ar');
+  const voiceName = hasArabic ? 'ar-SA-ZariyahNeural' : 'en-GB-SoniaNeural';
+  const langKey = hasArabic ? 'ar' : 'en';
+  const hash = crypto.createHash('sha1').update(`${VOICE_VERSION}|${langKey}|${cleanText}`).digest('hex');
+  const memKey = `edge|${langKey}|${hash}`;
+  if (audioCache.has(memKey)) return audioCache.get(memKey);
+
+  // Deduplicate simultaneous identical phrase synthesis on same server instance
+  if (pendingSynthMap.has(memKey)) {
+    return pendingSynthMap.get(memKey);
+  }
+
+  const job = (async () => {
+    const storagePath = `tts-cache/${VOICE_VERSION}/${langKey}/${hash}.mp3`;
+    const cachedCloud = await readSupabaseAudioCache(storagePath);
+    if (cachedCloud) {
+      setCache(memKey, cachedCloud);
+      return cachedCloud;
+    }
+
+    let mp3Buf = null;
+    let lastErr = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        mp3Buf = await synthesizeEdgeOnce({ cleanText, voiceName, baseRate: 0.94 });
+        break;
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+
+    if (!mp3Buf) {
+      throw lastErr || new Error('Edge Neural synthesis failed');
+    }
+
+    const entry = { buffer: mp3Buf, contentType: 'audio/mpeg', engine: 'edge-neural' };
+    setCache(memKey, entry);
+    saveSupabaseAudioCacheAsync(storagePath, mp3Buf, 'audio/mpeg');
+    return entry;
+  })();
+
+  pendingSynthMap.set(memKey, job);
+  try {
+    return await job;
+  } finally {
+    pendingSynthMap.delete(memKey);
+  }
 }
 
 export async function synthesizeGeminiFreeTtsWav(text, { apiKey, lang = 'en-GB' } = {}) {
@@ -168,7 +195,7 @@ export async function synthesizeGeminiFreeTtsWav(text, { apiKey, lang = 'en-GB' 
     wavBuf = encodePcmBufferToWav(Buffer.concat([leadZeros, rawBuf]), sampleRate, 1, 16);
   }
 
-  const entry = { buffer: wavBuf, contentType: 'audio/wav' };
+  const entry = { buffer: wavBuf, contentType: 'audio/wav', engine: 'gemini' };
   setCache(cacheKey, entry);
   return entry;
 }
@@ -199,7 +226,7 @@ export async function synthesizeElevenLabsMp3(text, { apiKey } = {}) {
   }
 
   const mp3Buf = Buffer.from(await apiRes.arrayBuffer());
-  const entry = { buffer: mp3Buf, contentType: 'audio/mpeg' };
+  const entry = { buffer: mp3Buf, contentType: 'audio/mpeg', engine: 'elevenlabs' };
   setCache(cacheKey, entry);
   return entry;
 }
@@ -210,46 +237,4 @@ function setCache(key, value) {
     audioCache.delete(firstKey);
   }
   audioCache.set(key, value);
-}
-
-export async function synthesizeFreeSpeechWav(text, { lang = 'en-GB', rate = 1.0 } = {}) {
-  const cleanText = String(text || '').trim().slice(0, 600);
-  if (!cleanText) {
-    throw new Error('Text is empty');
-  }
-
-  const hasArabic = /[\u0600-\u06FF]/.test(cleanText) || String(lang).toLowerCase().startsWith('ar');
-  const voiceCode = hasArabic ? 'ar' : 'en';
-  const clampedRate = Math.max(0.65, Math.min(1.5, Number(rate) || 1.0));
-  const wpm = Math.round(146 * clampedRate);
-
-  const cacheKey = `espeak|${voiceCode}|${wpm}|${cleanText}`;
-  if (audioCache.has(cacheKey)) {
-    return audioCache.get(cacheKey).buffer;
-  }
-
-  const worker = await getEspeakWorker();
-  // gender=2 (softer teacher voice), variant=2 (clearer formant balance)
-  const vRes = worker.set_voice('', voiceCode, 2, 0, 2);
-  if (vRes !== 0) {
-    worker.set_voice('', voiceCode);
-  }
-  if (typeof worker.set_rate === 'function') worker.set_rate(wpm);
-  if (typeof worker.set_pitch === 'function') worker.set_pitch(48);
-  if (typeof worker.set_range === 'function') worker.set_range(64);
-  if (typeof worker.set_volume === 'function') worker.set_volume(100);
-
-  const chunks = [];
-  worker.synthesize(cleanText, (samples) => {
-    if (samples && samples.length > 0) {
-      chunks.push(new Int16Array(samples));
-    }
-  });
-
-  const sampleRate = typeof worker.get_samplerate === 'function' ? worker.get_samplerate() : 22050;
-  const cleanPcm = smoothAndPadSpeechPcm(chunks, sampleRate || 22050);
-  const wavBuffer = encodeInt16ToWav(cleanPcm, sampleRate || 22050);
-
-  setCache(cacheKey, { buffer: wavBuffer, contentType: 'audio/wav' });
-  return wavBuffer;
 }

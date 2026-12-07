@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useState } from 'react';
 import { Play } from 'lucide-react';
 import { animated, useSpring } from '@react-spring/web';
 
@@ -357,41 +357,34 @@ export function getVideoThumbnailSpec(skill, index = 0) {
 }
 
 export function buildUploadedVideoPoster(title = 'English Video Lesson', index = 0) {
-  const palettes = [
-    ['#0d9488', '#132645'],
-    ['#b8862b', '#132645'],
-    ['#7c3aed', '#1e1b4b'],
-    ['#0284c7', '#0f172a']
-  ];
-  const [c1, c2] = palettes[index % palettes.length];
-  const safeTitle = String(title || 'IPS Lesson')
-    .replace(/[<>&"']/g, '')
-    .slice(0, 32);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="320" height="180" fill="url(#g)"/><circle cx="270" cy="40" r="36" fill="#fde047" opacity="0.22"/><path d="M0 140 Q90 105 180 132 T320 120 L320 180 L0 180 Z" fill="#ffffff" opacity="0.12"/><rect x="18" y="18" width="84" height="22" rx="11" fill="#000000" opacity="0.45"/><text x="60" y="33" font-family="sans-serif" font-size="10" font-weight="bold" fill="#fde68a" text-anchor="middle">IPS VIDEO</text><text x="160" y="96" font-family="sans-serif" font-size="15" font-weight="bold" fill="#ffffff" text-anchor="middle">${safeTitle}</text></svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+  const safeIdx = Math.abs(Number(index) || 0) % 4;
+  return `/images/thumbs/custom-${safeIdx}.jpg`;
 }
 
 export function VideoThumbnail({ skill, index = 0, watched = false, onClick }) {
-  const uid = useId().replace(/:/g, '');
-  const gradId = `thumb-grad-${uid}`;
   const spec = getVideoThumbnailSpec(skill, index);
   const [pressed, setPressed] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [failedId, setFailedId] = useState(null);
+  const fallbackPoster = buildUploadedVideoPoster(skill?.videoTitle, index);
+  const primarySrc =
+    skill?.posterUrl || (VIDEO_THUMB_SPECS[skill?.id] ? `/images/thumbs/${skill.id}.jpg` : fallbackPoster);
+  const imgSrc = failedId === skill?.id ? fallbackPoster : primarySrc;
 
   const spring = useSpring({
     transform: pressed
-      ? 'scale(0.94)'
+      ? 'scale(0.95)'
       : hovered
-      ? 'scale(1.035)'
+      ? 'scale(1.03)'
       : 'scale(1)',
-    config: { tension: 420, friction: 18 }
+    config: { tension: 420, friction: 19 }
   });
 
   const playSpring = useSpring({
     transform: pressed
       ? 'scale(0.88)'
       : hovered
-      ? 'scale(1.14)'
+      ? 'scale(1.12)'
       : 'scale(1)',
     config: { tension: 380, friction: 16 }
   });
@@ -410,58 +403,46 @@ export function VideoThumbnail({ skill, index = 0, watched = false, onClick }) {
       onPointerCancel={() => setPressed(false)}
       style={spring}
       aria-label={`Play ${skill.videoTitle}`}
-      className="touch-manipulation group relative flex h-28 w-full sm:h-24 sm:w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-900 text-white shadow-md select-none"
+      className="touch-manipulation group relative flex h-32 w-full sm:h-24 sm:w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-900 text-white shadow-md select-none"
     >
-      {/* Unique SVG Scene Illustration Matched to Exact Video Title */}
-      <svg
-        viewBox="0 0 160 96"
-        preserveAspectRatio="xMidYMid slice"
-        className="absolute inset-0 h-full w-full"
+      {/* Real Photograph Matched to Exact Video Title */}
+      <img
+        src={imgSrc}
+        alt={skill.videoTitle}
+        loading="lazy"
+        decoding="async"
+        onError={() => {
+          if (imgSrc !== fallbackPoster) setFailedId(skill?.id || '__fallback__');
+        }}
+        className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+      />
+      <div
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-black/20"
         aria-hidden="true"
-      >
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor={spec.colors[0]} />
-            <stop offset="100%" stopColor={spec.colors[1]} />
-          </linearGradient>
-        </defs>
-        <rect width="160" height="96" fill={`url(#${gradId})`} />
-        {renderSceneSvgLayers(spec.scene, gradId)}
-        {/* Subtle bottom contrast vignette */}
-        <rect width="160" height="96" fill="#000000" opacity="0.16" />
-      </svg>
+      />
 
       {/* Top Left Concept Pill */}
-      <span className="absolute top-1.5 left-1.5 z-10 max-w-[104px] truncate rounded-md bg-black/50 px-1.5 py-0.5 text-[9.5px] font-extrabold tracking-tight text-amber-200 backdrop-blur-xs border border-white/15">
+      <span className="absolute top-1.5 left-1.5 z-10 max-w-[116px] truncate rounded-md bg-black/55 px-2 py-0.5 text-[9.5px] font-extrabold tracking-tight text-amber-200 backdrop-blur-xs border border-white/15">
         {spec.chip}
       </span>
 
-      {/* Top Right Watched Star / Code */}
+      {/* Top Right Watched Check */}
       {watched && (
-        <span className="absolute top-1.5 right-1.5 z-10 rounded-full bg-emerald-500/90 px-1.5 py-0.5 text-[9px] font-extrabold text-white shadow">
+        <span className="absolute top-1.5 right-1.5 z-10 rounded-full bg-emerald-500/95 px-1.5 py-0.5 text-[9px] font-extrabold text-white shadow">
           ✓
         </span>
       )}
 
-      {/* Title-Matched Icon Cluster (Bottom Left) */}
-      <div className="absolute bottom-1.5 left-1.5 z-10 flex items-center gap-0.5 rounded-lg bg-black/35 px-1.5 py-0.5 backdrop-blur-xs">
-        {spec.icons.slice(0, 3).map((ic, i) => (
-          <span key={i} className="text-base leading-none drop-shadow">
-            {ic}
-          </span>
-        ))}
-      </div>
-
       {/* Play Circle with Spring Scale */}
       <animated.span
         style={playSpring}
-        className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#132645] shadow-lg ring-2 ring-white/40"
+        className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#132645] shadow-lg ring-2 ring-white/50"
       >
         <Play className="h-4 w-4 fill-current ml-0.5" />
       </animated.span>
 
       {/* Duration Pill */}
-      <span className="absolute bottom-1.5 right-1.5 z-10 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-bold text-white">
+      <span className="absolute bottom-1.5 right-1.5 z-10 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold text-white">
         0:{skill.videoDurationSec}
       </span>
     </animated.button>

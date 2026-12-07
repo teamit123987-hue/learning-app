@@ -11,10 +11,12 @@ let activeUtterance = null;
 let pendingSpeakTimer = null;
 let chromeResumeTimer = null;
 let cachedVoices = [];
-let cloudTtsAvailable = true;
-let cloudTtsProvider = 'free-local-tts';
-let cloudTtsChecked = false;
+let activeSpeechEpoch = 0;
+let activeFetchController = null;
 const cachedWavUrls = {};
+const voiceBlobUrlCache = new Map();
+const inFlightVoiceRequests = new Map();
+const MAX_VOICE_BLOB_CACHE = 160;
 
 // 1-sample silent WAV used to unlock Android WebView / iOS WKWebView HTML5 <audio> on first tap
 const SILENT_WAV_DATA_URI =
@@ -137,19 +139,12 @@ function loadVoices() {
 }
 
 async function checkCloudTtsStatus() {
-  if (cloudTtsChecked) return Boolean(cloudTtsAvailable);
-  cloudTtsChecked = true;
   try {
-    const res = await fetch(`${API_BASE}/tts/status`);
-    if (res.ok) {
-      const data = await res.json();
-      cloudTtsAvailable = data?.available !== false;
-      cloudTtsProvider = data?.provider || 'free-local-tts';
-    }
+    await fetch(`${API_BASE}/tts/status`);
   } catch {
-    cloudTtsAvailable = true;
+    // Non-fatal; /api/tts fallback handles availability per request
   }
-  return cloudTtsAvailable;
+  return true;
 }
 
 export function isMedianWebView() {
@@ -164,12 +159,7 @@ export function isMedianWebView() {
 }
 
 export function hasSpokenVoiceSupport() {
-  if (cloudTtsAvailable) return true;
-  if (typeof window === 'undefined') return false;
-  if (window.median?.tts?.speak || window.gonative?.tts?.speak) return true;
-  if (!('speechSynthesis' in window)) return false;
-  if (isMedianWebView() && loadVoices().length === 0) return false;
-  return true;
+  return typeof window !== 'undefined';
 }
 
 export function unlockAudio() {
@@ -178,17 +168,21 @@ export function unlockAudio() {
     if (ctx && ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
-    const el = getSharedChimeAudio();
-    if (el && !el.dataset?.unlocked) {
+    const unlockEl = (el) => {
+      if (!el || el.dataset?.unlocked === '1') return;
+      if (el.src && !el.paused && !el.ended) return;
       el.src = SILENT_WAV_DATA_URI;
       el.volume = 0.01;
-      el.play()
-        .then(() => {
+      const p = el.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
           el.dataset.unlocked = '1';
           el.volume = 1.0;
-        })
-        .catch(() => {});
-    }
+        }).catch(() => {});
+      }
+    };
+    unlockEl(getSharedChimeAudio());
+    unlockEl(getSharedVoiceAudio());
     loadVoices();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window && window.speechSynthesis.paused) {
       window.speechSynthesis.resume();
@@ -308,7 +302,16 @@ function playChimeViaWebAudio(type) {
 export function playChime(type = 'success', enabled = true) {
   if (!enabled || typeof window === 'undefined') return;
   try {
-    // Primary for Android WebView / Median.co STREAM_MUSIC: play crisp cached WAV through HTML5 Audio
+    // Prefer Web Audio API first so UI chimes never hijack Android HTML5 <audio> MediaPlayer focus from voice
+    const ctx = getSharedAudioCtx();
+    if (ctx) {
+      playChimeViaWebAudio(type);
+      return;
+    }
+  } catch {
+    // Fallback to HTML5 Audio below
+  }
+  try {
     const wavUrl = getWavPresetUrl(type);
     const el = getSharedChimeAudio();
     if (wavUrl && el) {
@@ -320,75 +323,94 @@ export function playChime(type = 'success', enabled = true) {
       if (p && typeof p.catch === 'function') {
         p.catch(() => playChimeViaWebAudio(type));
       }
-      return;
     }
   } catch {
-    // Fallback to Web Audio API below
+    playChimeViaWebAudio(type);
   }
-  playChimeViaWebAudio(type);
 }
 
-function playViaServerTts(cleanText, resolvedLang, rate, onEnd) {
+function storeVoiceBlobUrl(cacheKey, blob) {
+  if (voiceBlobUrlCache.has(cacheKey)) {
+    return voiceBlobUrlCache.get(cacheKey);
+  }
+  if (voiceBlobUrlCache.size >= MAX_VOICE_BLOB_CACHE) {
+    const oldestKey = voiceBlobUrlCache.keys().next().value;
+    const oldestUrl = voiceBlobUrlCache.get(oldestKey);
+    voiceBlobUrlCache.delete(oldestKey);
+    if (oldestUrl && sharedVoiceAudioEl?.src !== oldestUrl) {
+      try {
+        URL.revokeObjectURL(oldestUrl);
+      } catch {
+        // Ignore cleanup
+      }
+    }
+  }
+  const objectUrl = URL.createObjectURL(blob);
+  voiceBlobUrlCache.set(cacheKey, objectUrl);
+  return objectUrl;
+}
+
+async function fetchVoiceBlobUrl(cleanText, resolvedLang, signal) {
+  const shortLang = resolvedLang.toLowerCase().startsWith('ar') ? 'ar' : 'en';
+  const cacheKey = `${shortLang}|${cleanText}`;
+  if (voiceBlobUrlCache.has(cacheKey)) {
+    return voiceBlobUrlCache.get(cacheKey);
+  }
+  if (inFlightVoiceRequests.has(cacheKey)) {
+    return inFlightVoiceRequests.get(cacheKey);
+  }
+
+  const reqPromise = (async () => {
+    const url = `${API_BASE}/tts?text=${encodeURIComponent(cleanText)}&lang=${encodeURIComponent(resolvedLang)}`;
+    const res = await fetch(url, signal ? { signal } : undefined);
+    if (!res.ok) {
+      throw new Error(`TTS HTTP ${res.status}`);
+    }
+    const engine = (res.headers.get('X-TTS-Engine') || '').toLowerCase();
+    if (engine.includes('espeak')) {
+      throw new Error('Rejected legacy robotic TTS engine');
+    }
+    const blob = await res.blob();
+    if (!blob || blob.size < 256) {
+      throw new Error('TTS returned empty audio blob');
+    }
+    return storeVoiceBlobUrl(cacheKey, blob);
+  })();
+
+  inFlightVoiceRequests.set(cacheKey, reqPromise);
   try {
-    const vAudio = getSharedVoiceAudio();
-    if (!vAudio) {
-      playChime('step', true);
-      if (onEnd) onEnd();
-      return false;
-    }
-    vAudio.pause();
-    const safeRate = Math.max(0.65, Math.min(1.5, Number(rate) || 1.0));
-    vAudio.src = `${API_BASE}/tts?text=${encodeURIComponent(cleanText)}&lang=${encodeURIComponent(
-      resolvedLang
-    )}&rate=${encodeURIComponent(safeRate)}`;
-    vAudio.volume = 1.0;
-    vAudio.onended = () => {
-      if (onEnd) onEnd();
-    };
-    vAudio.onerror = () => {
-      playChime('step', true);
-      if (onEnd) onEnd();
-    };
-    const p = vAudio.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch(() => {
-        playChime('step', true);
-        if (onEnd) onEnd();
-      });
-    }
-    return true;
-  } catch {
-    playChime('step', true);
-    if (onEnd) onEnd();
-    return false;
+    return await reqPromise;
+  } finally {
+    inFlightVoiceRequests.delete(cacheKey);
   }
 }
 
-export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}) {
-  unlockAudio();
-
-  if (!enabled || typeof window === 'undefined') {
-    if (onEnd) onEnd();
-    return;
-  }
-
-  const cleanText = String(text || '')
-    .replace(/[•→✓✕🔊🐢⚡★⭐🎬📊💡🎮💻🎨🧪📐🎧📖🎤✏️🌴⛵🏰]/g, ' ')
+function sanitizeSpeechText(raw) {
+  return String(raw || '')
+    .replace(/[•→✓✕🔊🐢⚡★⭐🎬📊💡🎮💻🎨🧪📐🎧📖🎤✏️🌴⛵🏰🎯🌟👋🐱🐶⚽🐟🎩🍎🐸🌙⭐🚌🥤🦊🛏️🖊️📦🐝🌻🎨🏃🔗🧭📘🎉🕒✍️✂️📒👥💬✨🔍🏛️⚖️📰🎭🕸️📄🔬💎🖋️🌊☀️🗺️🧀🚢🕊️🏠🏜️🌧️🚂🐻‍❄️🪨🍽️📋📍🎒☁️🔥🦋🪶🎓]/g, ' ')
     .replace(/−/g, ' minus ')
     .replace(/×/g, ' times ')
     .replace(/÷/g, ' divided by ')
     .replace(/\s+/g, ' ')
     .trim();
+}
 
-  if (!cleanText) {
-    if (onEnd) onEnd();
-    return;
-  }
+export function prefetchSpeech(texts = [], lang) {
+  if (typeof window === 'undefined' || !Array.isArray(texts)) return;
+  const list = texts
+    .map(sanitizeSpeechText)
+    .filter(Boolean)
+    .slice(0, 8);
+  list.forEach((cleanText, idx) => {
+    const hasArabic = /[\u0600-\u06FF]/.test(cleanText);
+    const resolvedLang = lang || (hasArabic ? 'ar-SA' : 'en-GB');
+    setTimeout(() => {
+      fetchVoiceBlobUrl(cleanText, resolvedLang).catch(() => {});
+    }, idx * 140);
+  });
+}
 
-  const hasArabic = /[\u0600-\u06FF]/.test(cleanText);
-  const resolvedLang = lang || (hasArabic ? 'ar-SA' : 'en-GB');
-
-  // 1. Median.co / GoNative native TTS bridge if explicitly enabled
+function speakViaOsFallback(cleanText, resolvedLang, rate, onEnd) {
   try {
     const medianTts = window.median?.tts || window.gonative?.tts;
     if (medianTts && typeof medianTts.speak === 'function') {
@@ -397,44 +419,23 @@ export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}
       return;
     }
   } catch {
-    // Continue to next engine
+    // Continue to Web Speech API
   }
 
-  // 2. If a true studio neural cloud provider (Gemini/ElevenLabs/OpenAI/Google Cloud) is configured on the server,
-  // stream human audio directly via /api/tts. Otherwise prefer Google/Natural OS speechSynthesis first
-  // (with automatic 650ms watchdog failover to /api/tts if an Android WebView produces silence!).
-  const voices = loadVoices();
-  const hasHumanNeuralOnServer =
-    cloudTtsProvider === 'gemini' ||
-    cloudTtsProvider === 'elevenlabs' ||
-    cloudTtsProvider === 'openai' ||
-    cloudTtsProvider === 'google';
-  const useServerDirectly =
-    hasHumanNeuralOnServer ||
-    !('speechSynthesis' in window) ||
-    voices.length === 0;
-
-  if (useServerDirectly) {
-    if (sharedVoiceAudioEl) {
-      try {
-        sharedVoiceAudioEl.pause();
-      } catch {}
-    }
-    playViaServerTts(cleanText, resolvedLang, rate, onEnd);
+  if (!('speechSynthesis' in window)) {
+    if (onEnd) onEnd();
     return;
   }
 
-  // 3. Browser Web Speech API (Desktop / Mobile Safari & Chrome) with automatic /api/tts failover
   try {
     clearTimers();
     const synth = window.speechSynthesis;
-
     const startSpeech = () => {
       try {
         synth.resume();
         const utter = new SpeechSynthesisUtterance(cleanText);
         utter.lang = resolvedLang;
-        utter.rate = Math.max(0.5, Math.min(2.0, Number(rate) || 1.0));
+        utter.rate = Math.max(0.55, Math.min(1.8, Number(rate) || 1.0));
         utter.pitch = 1.0;
         utter.volume = 1.0;
 
@@ -442,21 +443,9 @@ export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}
         if (chosenVoice) utter.voice = chosenVoice;
 
         activeUtterance = utter;
-        let didStart = false;
         let settled = false;
 
-        const watchdog = setTimeout(() => {
-          if (!didStart && !settled && activeUtterance === utter) {
-            settled = true;
-            try {
-              synth.cancel();
-            } catch {}
-            playViaServerTts(cleanText, resolvedLang, rate, onEnd);
-          }
-        }, isMedianWebView() ? 450 : 650);
-
         const finish = () => {
-          clearTimeout(watchdog);
           if (chromeResumeTimer) {
             clearInterval(chromeResumeTimer);
             chromeResumeTimer = null;
@@ -468,24 +457,8 @@ export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}
           }
         };
 
-        utter.onstart = () => {
-          didStart = true;
-          clearTimeout(watchdog);
-        };
         utter.onend = finish;
-        utter.onerror = () => {
-          clearTimeout(watchdog);
-          if (chromeResumeTimer) {
-            clearInterval(chromeResumeTimer);
-            chromeResumeTimer = null;
-          }
-          if (!didStart && !settled) {
-            settled = true;
-            playViaServerTts(cleanText, resolvedLang, rate, onEnd);
-          } else {
-            finish();
-          }
-        };
+        utter.onerror = finish;
 
         chromeResumeTimer = setInterval(() => {
           if (!synth.speaking) {
@@ -498,29 +471,123 @@ export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}
 
         synth.speak(utter);
       } catch {
-        playViaServerTts(cleanText, resolvedLang, rate, onEnd);
+        if (onEnd) onEnd();
       }
     };
 
     if (synth.speaking || synth.pending) {
       synth.cancel();
-      pendingSpeakTimer = setTimeout(startSpeech, 55);
+      pendingSpeakTimer = setTimeout(startSpeech, 45);
     } else {
       startSpeech();
     }
-    return;
   } catch {
-    playViaServerTts(cleanText, resolvedLang, rate, onEnd);
+    if (onEnd) onEnd();
   }
 }
 
+export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}) {
+  unlockAudio();
+
+  if (!enabled || typeof window === 'undefined') {
+    if (onEnd) onEnd();
+    return;
+  }
+
+  const cleanText = sanitizeSpeechText(text);
+  if (!cleanText) {
+    if (onEnd) onEnd();
+    return;
+  }
+
+  const hasArabic = /[\u0600-\u06FF]/.test(cleanText);
+  const resolvedLang = lang || (hasArabic ? 'ar-SA' : 'en-GB');
+  const safeRate = Math.max(0.65, Math.min(1.5, Number(rate) || 1.0));
+
+  stopSpeaking();
+  const epoch = ++activeSpeechEpoch;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  activeFetchController = controller;
+
+  const playBlobUrl = (blobUrl) => {
+    if (epoch !== activeSpeechEpoch) return;
+    const vAudio = getSharedVoiceAudio();
+    if (!vAudio) {
+      speakViaOsFallback(cleanText, resolvedLang, safeRate, onEnd);
+      return;
+    }
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      if (onEnd) onEnd();
+    };
+    vAudio.onended = done;
+    vAudio.onerror = () => {
+      if (settled || epoch !== activeSpeechEpoch) return;
+      settled = true;
+      speakViaOsFallback(cleanText, resolvedLang, safeRate, onEnd);
+    };
+    vAudio.src = blobUrl;
+    vAudio.currentTime = 0;
+    vAudio.volume = 1.0;
+    try {
+      vAudio.playbackRate = safeRate;
+    } catch {
+      // Some WebViews set playbackRate after loadedmetadata
+    }
+    vAudio.onloadedmetadata = () => {
+      try {
+        vAudio.playbackRate = safeRate;
+      } catch {
+        // Ignore
+      }
+    };
+    const p = vAudio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        vAudio.dataset.unlocked = '1';
+      }).catch(() => {
+        if (settled || epoch !== activeSpeechEpoch) return;
+        settled = true;
+        speakViaOsFallback(cleanText, resolvedLang, safeRate, onEnd);
+      });
+    }
+  };
+
+  fetchVoiceBlobUrl(cleanText, resolvedLang, controller?.signal)
+    .then((blobUrl) => {
+      if (activeFetchController === controller) activeFetchController = null;
+      playBlobUrl(blobUrl);
+    })
+    .catch((err) => {
+      if (activeFetchController === controller) activeFetchController = null;
+      if (err?.name === 'AbortError' || epoch !== activeSpeechEpoch) return;
+      speakViaOsFallback(cleanText, resolvedLang, safeRate, onEnd);
+    });
+}
+
 export function stopSpeaking() {
+  activeSpeechEpoch += 1;
   clearTimers();
+  if (activeFetchController) {
+    try {
+      activeFetchController.abort();
+    } catch {
+      // Ignore
+    }
+    activeFetchController = null;
+  }
   activeUtterance = null;
   if (sharedVoiceAudioEl) {
     try {
-      sharedVoiceAudioEl.pause();
-      sharedVoiceAudioEl.currentTime = 0;
+      const isUnlockingSilent = sharedVoiceAudioEl.src === SILENT_WAV_DATA_URI;
+      if (!isUnlockingSilent) {
+        sharedVoiceAudioEl.onended = null;
+        sharedVoiceAudioEl.onerror = null;
+        sharedVoiceAudioEl.pause();
+        sharedVoiceAudioEl.currentTime = 0;
+      }
     } catch {
       // Ignore
     }

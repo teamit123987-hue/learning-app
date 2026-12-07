@@ -1,7 +1,7 @@
 import express from 'express';
 import { isSupabaseConfigured } from '../config/supabase.js';
 import {
-  synthesizeFreeSpeechWav,
+  synthesizeEdgeNeuralMp3,
   synthesizeGeminiFreeTtsWav,
   synthesizeElevenLabsMp3
 } from '../services/ttsService.js';
@@ -432,10 +432,11 @@ router.delete(
   })
 );
 
-function sendAudioWithRange(req, res, buffer, contentType) {
+function sendAudioWithRange(req, res, buffer, contentType, engine = 'edge-neural') {
   const total = buffer.length;
   res.setHeader('Content-Type', contentType);
   res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('X-TTS-Engine', engine);
   res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=2592000');
 
   const rangeHeader = req.headers.range;
@@ -459,23 +460,12 @@ function sendAudioWithRange(req, res, buffer, contentType) {
 }
 
 router.get('/tts/status', (req, res) => {
-  const hasGemini = Boolean(process.env.GEMINI_API_KEY);
-  const hasEleven = Boolean(process.env.ELEVENLABS_API_KEY);
-  const hasOpenAI = Boolean(process.env.OPENAI_API_KEY);
-  const hasGoogle = Boolean(process.env.GOOGLE_TTS_API_KEY);
-  const provider = hasGemini
-    ? 'gemini'
-    : hasEleven
-    ? 'elevenlabs'
-    : hasOpenAI
-    ? 'openai'
-    : hasGoogle
-    ? 'google'
-    : 'free-local-tts';
   res.json({
     available: true,
-    provider,
-    humanNeural: provider !== 'free-local-tts'
+    provider: 'edge-neural',
+    englishVoice: 'en-GB-SoniaNeural',
+    arabicVoice: 'ar-SA-ZariyahNeural',
+    humanNeural: true
   });
 });
 
@@ -484,77 +474,62 @@ router.get(
   asyncHandler(async (req, res) => {
     const text = String(req.query.text || '').trim().slice(0, 600);
     const lang = String(req.query.lang || 'en-GB').trim();
-    const rate = Number(req.query.rate) || 1.0;
     if (!text) {
       return res.status(400).json({ error: 'text query parameter is required' });
     }
 
-    // 1. Free Google AI Studio Gemini TTS (if GEMINI_API_KEY configured - zero credit card)
+    // 1. Primary Unified Voice: Edge Studio Neural MP3 + Supabase/Memory persistent cache
+    //    Guarantees the EXACT same clear human teacher voice across 100% of the app.
+    try {
+      const out = await synthesizeEdgeNeuralMp3(text, { lang });
+      return sendAudioWithRange(req, res, out.buffer, out.contentType, out.engine || 'edge-neural');
+    } catch {
+      // Fall through cleanly only to other human studio neural engines
+    }
+
+    // 2. Human Neural Cloud Backups (Gemini / ElevenLabs / OpenAI) — NEVER robotic eSpeak horror voice
     if (process.env.GEMINI_API_KEY) {
       try {
         const out = await synthesizeGeminiFreeTtsWav(text, { apiKey: process.env.GEMINI_API_KEY, lang });
-        return sendAudioWithRange(req, res, out.buffer, out.contentType);
+        return sendAudioWithRange(req, res, out.buffer, out.contentType, 'gemini');
       } catch {
         // Fall through cleanly
       }
     }
 
-    // 2. Free ElevenLabs Multilingual TTS (if ELEVENLABS_API_KEY configured)
     if (process.env.ELEVENLABS_API_KEY) {
       try {
         const out = await synthesizeElevenLabsMp3(text, { apiKey: process.env.ELEVENLABS_API_KEY });
-        return sendAudioWithRange(req, res, out.buffer, out.contentType);
+        return sendAudioWithRange(req, res, out.buffer, out.contentType, 'elevenlabs');
       } catch {
         // Fall through cleanly
       }
     }
 
-    // 3. Optional OpenAI / Google Cloud TTS
     if (process.env.OPENAI_API_KEY) {
-      const apiRes = await fetch('https://api.openai.com/v1/audio/speech', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          model: 'gpt-4o-mini-tts',
-          voice: 'alloy',
-          input: text,
-          response_format: 'mp3'
-        })
-      });
-      if (apiRes.ok) {
-        return sendAudioWithRange(req, res, Buffer.from(await apiRes.arrayBuffer()), 'audio/mpeg');
-      }
-    }
-
-    if (process.env.GOOGLE_TTS_API_KEY) {
-      const isAr = lang.toLowerCase().startsWith('ar') || /[\u0600-\u06FF]/.test(text);
-      const apiRes = await fetch(
-        `https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(process.env.GOOGLE_TTS_API_KEY)}`,
-        {
+      try {
+        const apiRes = await fetch('https://api.openai.com/v1/audio/speech', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+            'Content-Type': 'application/json'
+          },
           body: JSON.stringify({
-            input: { text },
-            voice: {
-              languageCode: isAr ? 'ar-XA' : 'en-GB',
-              ssmlGender: 'FEMALE'
-            },
-            audioConfig: { audioEncoding: 'MP3' }
+            model: 'gpt-4o-mini-tts',
+            voice: 'alloy',
+            input: text,
+            response_format: 'mp3'
           })
+        });
+        if (apiRes.ok) {
+          return sendAudioWithRange(req, res, Buffer.from(await apiRes.arrayBuffer()), 'audio/mpeg', 'openai');
         }
-      );
-      if (apiRes.ok) {
-        const data = await apiRes.json();
-        return sendAudioWithRange(req, res, Buffer.from(data.audioContent || '', 'base64'), 'audio/mpeg');
+      } catch {
+        // Fall through
       }
     }
 
-    // 4. Built-in free WebAssembly eSpeak-NG WAV with DSP warm clarity filter & byte-range support
-    const wavBuf = await synthesizeFreeSpeechWav(text, { lang, rate });
-    return sendAudioWithRange(req, res, wavBuf, 'audio/wav');
+    return res.status(503).json({ error: 'Studio voice temporarily busy; use clean device fallback' });
   })
 );
 

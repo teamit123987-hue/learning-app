@@ -23,7 +23,7 @@ import {
 } from './SpringPrimitives';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
-import { speakText, stopSpeaking, playChime } from '../lib/speech';
+import { speakText, stopSpeaking, playChime, prefetchSpeech } from '../lib/speech';
 
 export function EnglishStudioTab({
   curriculum,
@@ -126,6 +126,19 @@ export function EnglishStudioTab({
       setIsRecording(false);
     }
   }, [activeGrade, lessonIdx, subTab]);
+
+  useEffect(() => {
+    if (!audioEnabled || !eng) return;
+    const warmList =
+      subTab === 'listening'
+        ? [activeListen?.prompt]
+        : subTab === 'reading'
+        ? [(activeRead?.sentences || []).join(' '), ...(activeRead?.sentences || []).slice(0, 2)]
+        : subTab === 'speaking'
+        ? [activeSpeak?.target]
+        : [];
+    prefetchSpeech(warmList.filter(Boolean), 'en-GB');
+  }, [audioEnabled, eng, subTab, activeListen, activeRead, activeSpeak]);
 
   if (!eng) return null;
 
