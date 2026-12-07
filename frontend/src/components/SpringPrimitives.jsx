@@ -9,11 +9,16 @@ import {
 } from '@react-spring/web';
 
 export function SpringNumber({ value, suffix = '', className = '' }) {
-  const { num } = useSpring({
-    from: { num: 0 },
-    to: { num: Number(value) || 0 },
+  const target = Number(value) || 0;
+  const [{ num }, api] = useSpring(() => ({
+    num: target,
     config: { mass: 1, tension: 180, friction: 22 }
-  });
+  }));
+
+  useEffect(() => {
+    api.start({ num: target });
+  }, [target, api]);
+
   return (
     <animated.span className={className}>
       {num.to((n) => `${Math.round(n)}${suffix}`)}
@@ -71,12 +76,15 @@ export function SpringCard({ children, className = '', onClick, hoverLift = true
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
 
-  const mount = useSpring({
-    from: { opacity: 0, y: 18, scale: 0.975 },
-    to: { opacity: 1, y: 0, scale: 1 },
-    delay,
-    config: { tension: 280, friction: 24 }
-  });
+  const [mount] = useSpring(
+    () => ({
+      from: { y: 10, scale: 0.99 },
+      to: { y: 0, scale: 1 },
+      delay,
+      config: { tension: 280, friction: 24 }
+    }),
+    []
+  );
 
   const interact = useSpring({
     transform: pressed
@@ -116,12 +124,15 @@ export function SpringTiltCard({ children, className = '', onClick, delay = 0 })
     config: { mass: 1.2, tension: 360, friction: 20 }
   }));
 
-  const mount = useSpring({
-    from: { opacity: 0, y: 22, scale: 0.97 },
-    to: { opacity: 1, y: 0, scale: 1 },
-    delay,
-    config: { tension: 260, friction: 22 }
-  });
+  const [mount] = useSpring(
+    () => ({
+      from: { y: 12, scale: 0.99 },
+      to: { y: 0, scale: 1 },
+      delay,
+      config: { tension: 260, friction: 22 }
+    }),
+    []
+  );
 
   const handleMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -188,19 +199,26 @@ export function SpringModal({ isOpen, onClose, children, maxWidth = 'max-w-lg' }
 }
 
 export function SpringTabPanel({ viewKey, children }) {
-  const slide = useSpring({
-    from: { opacity: 0, y: 16, scale: 0.985 },
-    to: { opacity: 1, y: 0, scale: 1 },
-    reset: true,
-    key: viewKey,
-    config: { tension: 320, friction: 24 }
-  });
+  const prevKeyRef = useRef(viewKey);
+  const [slide, api] = useSpring(() => ({
+    y: 0,
+    scale: 1,
+    config: { tension: 340, friction: 26 }
+  }));
+
+  useEffect(() => {
+    if (prevKeyRef.current !== viewKey) {
+      prevKeyRef.current = viewKey;
+      api.start({
+        from: { y: 10, scale: 0.99 },
+        to: { y: 0, scale: 1 }
+      });
+    }
+  }, [viewKey, api]);
 
   return (
     <animated.div
-      key={viewKey}
       style={{
-        opacity: slide.opacity,
         transform: slide.y.to((y) => `translate3d(0, ${y}px, 0) scale(${slide.scale.get()})`)
       }}
       className="w-full"
@@ -211,19 +229,26 @@ export function SpringTabPanel({ viewKey, children }) {
 }
 
 export function SpringSlideQuestion({ itemKey, children }) {
-  const slide = useSpring({
-    from: { opacity: 0, x: 24, scale: 0.985 },
-    to: { opacity: 1, x: 0, scale: 1 },
-    reset: true,
-    config: { tension: 340, friction: 25 }
-  });
+  const prevKeyRef = useRef(itemKey);
+  const [slide, api] = useSpring(() => ({
+    x: 0,
+    config: { tension: 360, friction: 28 }
+  }));
+
+  useEffect(() => {
+    if (prevKeyRef.current !== itemKey) {
+      prevKeyRef.current = itemKey;
+      api.start({
+        from: { x: 14 },
+        to: { x: 0 }
+      });
+    }
+  }, [itemKey, api]);
 
   return (
     <animated.div
-      key={itemKey}
       style={{
-        opacity: slide.opacity,
-        transform: slide.x.to((x) => `translate3d(${x}px, 0, 0) scale(${slide.scale.get()})`)
+        transform: slide.x.to((x) => `translate3d(${x}px, 0, 0)`)
       }}
     >
       {children}
@@ -396,26 +421,37 @@ export function SpringChoiceButton({
 }) {
   const [pressed, setPressed] = useState(false);
 
-  const spring = useSpring({
-    from: { x: 0, scale: 1 },
-    to: async (next) => {
-      if (status === 'wrong') {
-        await next({ x: -7, scale: 0.99, config: { tension: 650, friction: 14 } });
-        await next({ x: 7, scale: 0.99, config: { tension: 650, friction: 14 } });
-        await next({ x: -4, scale: 1, config: { tension: 650, friction: 14 } });
-        await next({ x: 0, scale: 1, config: { tension: 500, friction: 20 } });
-      } else if (status === 'correct') {
-        await next({ x: 0, scale: 1.035, config: { tension: 460, friction: 14 } });
-        await next({ x: 0, scale: 1, config: { tension: 360, friction: 18 } });
-      } else {
-        await next({
-          x: 0,
-          scale: pressed && !disabled ? 0.96 : 1,
-          config: { tension: 440, friction: 18 }
-        });
-      }
+  const [spring, api] = useSpring(() => ({
+    x: 0,
+    scale: 1,
+    config: { tension: 440, friction: 18 }
+  }));
+
+  useEffect(() => {
+    if (status === 'wrong') {
+      api.start({
+        to: async (next) => {
+          await next({ x: -7, scale: 0.99, config: { tension: 650, friction: 14 } });
+          await next({ x: 7, scale: 0.99, config: { tension: 650, friction: 14 } });
+          await next({ x: -4, scale: 1, config: { tension: 650, friction: 14 } });
+          await next({ x: 0, scale: 1, config: { tension: 500, friction: 20 } });
+        }
+      });
+    } else if (status === 'correct') {
+      api.start({
+        to: async (next) => {
+          await next({ x: 0, scale: 1.035, config: { tension: 460, friction: 14 } });
+          await next({ x: 0, scale: 1, config: { tension: 360, friction: 18 } });
+        }
+      });
+    } else {
+      api.start({
+        x: 0,
+        scale: pressed && !disabled ? 0.96 : 1,
+        config: { tension: 440, friction: 18 }
+      });
     }
-  });
+  }, [status, pressed, disabled, api]);
 
   return (
     <animated.button
@@ -437,17 +473,26 @@ export function SpringChoiceButton({
 }
 
 export function SpringRecordingPulse({ active = false, children, className = '' }) {
-  const pulse = useSpring({
-    from: { scale: 1 },
-    to: async (next) => {
-      while (active) {
-        await next({ scale: 1.06 });
-        await next({ scale: 1 });
-      }
-    },
-    reset: active,
+  const [pulse, api] = useSpring(() => ({
+    scale: 1,
     config: { tension: 200, friction: 12 }
-  });
+  }));
+
+  useEffect(() => {
+    if (active) {
+      api.start({
+        from: { scale: 1 },
+        to: async (next) => {
+          await next({ scale: 1.05 });
+          await next({ scale: 1 });
+        },
+        loop: true
+      });
+    } else {
+      api.stop();
+      api.start({ scale: 1 });
+    }
+  }, [active, api]);
 
   return (
     <animated.div
@@ -462,13 +507,19 @@ export function SpringRecordingPulse({ active = false, children, className = '' 
 }
 
 export function SpringStarPop({ value, children, className = '' }) {
-  const spring = useSpring({
-    from: { scale: 1.25 },
-    to: { scale: 1 },
-    reset: true,
-    key: Number(value) || 0,
+  const numVal = Number(value) || 0;
+  const prevRef = useRef(numVal);
+  const [spring, api] = useSpring(() => ({
+    scale: 1,
     config: { tension: 420, friction: 14 }
-  });
+  }));
+
+  useEffect(() => {
+    if (prevRef.current !== numVal) {
+      prevRef.current = numVal;
+      api.start({ from: { scale: 1.22 }, to: { scale: 1 } });
+    }
+  }, [numVal, api]);
 
   return (
     <animated.span
@@ -482,11 +533,15 @@ export function SpringStarPop({ value, children, className = '' }) {
 
 export function SpringTrailList({ items, renderItem, className = '' }) {
   const safeItems = items || [];
-  const trail = useTrail(safeItems.length, {
-    from: { opacity: 0, y: 18, scale: 0.97 },
-    to: { opacity: 1, y: 0, scale: 1 },
-    config: { tension: 300, friction: 24 }
-  });
+  const [trail] = useTrail(
+    safeItems.length,
+    () => ({
+      from: { y: 10, scale: 0.99 },
+      to: { y: 0, scale: 1 },
+      config: { tension: 320, friction: 26 }
+    }),
+    [safeItems.length]
+  );
 
   return (
     <div className={className}>
@@ -495,7 +550,6 @@ export function SpringTrailList({ items, renderItem, className = '' }) {
           <animated.div
             key={safeItems[idx]?.id || idx}
             style={{
-              opacity: style.opacity,
               transform: style.y.to((y) => `translate3d(0, ${y}px, 0) scale(${style.scale.get()})`)
             }}
           >
@@ -525,11 +579,14 @@ export function SpringMasteryRing({ value = 0, size = 128, stroke = 11, color = 
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
 
-  const { progress } = useSpring({
-    from: { progress: 0 },
-    to: { progress: clamped },
+  const [{ progress }, api] = useSpring(() => ({
+    progress: clamped,
     config: { mass: 1.1, tension: 120, friction: 20 }
-  });
+  }));
+
+  useEffect(() => {
+    api.start({ progress: clamped });
+  }, [clamped, api]);
 
   return (
     <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
@@ -567,12 +624,23 @@ const CONFETTI_ITEMS = ['⭐', '✨', '🎉', '🌟', '💫', '🎊', '🏆', '�
 
 export function SpringCelebrationBurst({ triggerKey }) {
   const show = Boolean(triggerKey);
-  const trail = useTrail(show ? CONFETTI_ITEMS.length : 0, {
-    from: { opacity: 1, y: 0, x: 0, scale: 0.4, rotate: 0 },
-    to: { opacity: 0, y: -78, x: 0, scale: 1.35, rotate: 220 },
-    reset: true,
+  const [trail, api] = useTrail(CONFETTI_ITEMS.length, () => ({
+    opacity: 0,
+    y: 0,
+    x: 0,
+    scale: 0.4,
+    rotate: 0,
     config: { tension: 180, friction: 16 }
-  });
+  }));
+
+  useEffect(() => {
+    if (triggerKey) {
+      api.start({
+        from: { opacity: 1, y: 0, x: 0, scale: 0.4, rotate: 0 },
+        to: { opacity: 0, y: -78, x: 0, scale: 1.35, rotate: 220 }
+      });
+    }
+  }, [triggerKey, api]);
 
   if (!show) return null;
 

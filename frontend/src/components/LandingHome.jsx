@@ -108,7 +108,7 @@ export function LandingHome({
                     onSpeak(
                       isAr
                         ? 'مرحباً بكم في منصة تعليم اللغة الإنجليزية لمدرسة رواد العلم الدولية! اختر صفك من روضة ١ إلى الصف التاسع لتعلّم الصوتيات والاستماع والقراءة والتحدث والكتابة بسهولة.'
-                        : 'Welcome to IPS English Learning! Choose any class from KG 1 to Grade 9 for Video Courses, Listening, Reading, Speaking and Writing.'
+                        : 'Welcome to IPS English Learning! Choose any grade from KG 1 to Grade 9 for Video Courses, Listening, Reading, Speaking and Writing.'
                     )
                   }
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-2xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-bold text-white hover:bg-white/20"

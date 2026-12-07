@@ -24,7 +24,6 @@ import {
   SpringModal,
   SpringTrailList,
   SpringProgressBar,
-  SpringSlideQuestion,
   SpringChoiceButton
 } from './SpringPrimitives';
 import { VideoThumbnail, buildUploadedVideoPoster } from './VideoThumbnail';
@@ -462,15 +461,13 @@ export function VideoCoursesTab({
                   </div>
                 )}
 
-                {/* Captions Overlay with Spring Transition */}
+                {/* Solid Readable Captions Overlay (Zero Blinking) */}
                 {showCaptions && currentSubtitle && (
-                  <SpringSlideQuestion itemKey={`${activeVideo.id}-${currentSubtitle.time}`}>
-                    <div className="rounded-xl bg-black/55 px-4 py-2.5 text-center backdrop-blur-xs">
-                      <p className="text-sm font-semibold leading-relaxed text-white">
-                        {currentSubtitle.text}
-                      </p>
-                    </div>
-                  </SpringSlideQuestion>
+                  <div className="rounded-xl bg-black/55 px-4 py-2.5 text-center backdrop-blur-xs">
+                    <p className="text-sm font-semibold leading-relaxed text-white">
+                      {currentSubtitle.text}
+                    </p>
+                  </div>
                 )}
 
                 {/* Interactive Pause Overlay (from learning-app-tau-seven) */}

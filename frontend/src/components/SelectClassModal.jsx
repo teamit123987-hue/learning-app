@@ -26,7 +26,7 @@ export function SelectClassModal({ isOpen, onClose, gradesOverview, currentGrade
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close select class"
+            aria-label="Close select grade"
             className="flex h-8 w-8 items-center justify-center rounded-full bg-[#19a2a8] text-white transition hover:bg-[#22b8bd]"
           >
             <X className="h-4 w-4 stroke-[2.5]" />

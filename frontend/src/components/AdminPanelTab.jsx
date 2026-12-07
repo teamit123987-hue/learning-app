@@ -285,7 +285,7 @@ export function AdminPanelTab({
           </div>
           <div className="rounded-2xl bg-white/10 p-3 text-xs space-y-1">
             <label htmlFor="admin-target-grade" className="block font-bold text-amber-300">
-              Target Class (KG1 – Grade 9)
+              Target Grade (KG1 – Grade 9)
             </label>
             <select
               id="admin-target-grade"
