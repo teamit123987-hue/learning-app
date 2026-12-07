@@ -288,9 +288,19 @@ export function SpringBottomDock({ tabs, activeTab, onSelectTab, getLabel, dirKe
         setPillRect((prev) => ({ ...prev, ready: false }));
       }
     };
+    const rafId = typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(measure) : 0;
     measure();
+    let ro;
+    if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+      ro = new ResizeObserver(measure);
+      ro.observe(containerRef.current);
+    }
     window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    return () => {
+      if (rafId && typeof cancelAnimationFrame !== 'undefined') cancelAnimationFrame(rafId);
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
   }, [activeTab, tabs, dirKey]);
 
   const pillSpring = useSpring({
@@ -307,6 +317,7 @@ export function SpringBottomDock({ tabs, activeTab, onSelectTab, getLabel, dirKe
     >
       <div
         ref={containerRef}
+        dir={dirKey}
         className="relative mx-auto grid max-w-2xl grid-cols-4 gap-1.5 px-2.5 py-2 sm:py-2.5"
       >
         {/* Sliding Spring Emerald Pill Backdrop (LTR + RTL safe) */}

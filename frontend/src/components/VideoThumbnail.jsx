@@ -415,7 +415,7 @@ export function VideoThumbnail({ skill, index = 0, watched = false, onClick }) {
       {/* Unique SVG Scene Illustration Matched to Exact Video Title */}
       <svg
         viewBox="0 0 160 96"
-        preserveAspectRatio="none"
+        preserveAspectRatio="xMidYMid slice"
         className="absolute inset-0 h-full w-full"
         aria-hidden="true"
       >
