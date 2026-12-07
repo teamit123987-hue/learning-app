@@ -56,7 +56,7 @@ export function QuizzesTab({ curriculum, activeGrade, audioEnabled, onQuizSaved 
       setFinished(true);
       const res = await api.submitQuiz({
         grade: activeGrade,
-        subject: 'math',
+        subject: 'english',
         score: firstTryScore,
         totalQuestions: questions.length
       });

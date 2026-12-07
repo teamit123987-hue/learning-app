@@ -100,7 +100,7 @@ async function ensureSupabaseCurriculumSkill(skillId) {
       id: topic.id,
       grade: gradeData.grade,
       stage_label: gradeData.stage,
-      subject: topic.subject || 'math',
+      subject: topic.subject || 'english',
       letter_code: topic.letter,
       title: topic.title,
       cambridge_strand: topic.cambridgeStrand
@@ -113,7 +113,7 @@ async function ensureSupabaseCurriculumSkill(skillId) {
       id: skill.id,
       topic_id: topic.id,
       grade: skill.grade,
-      subject: skill.subject || 'math',
+      subject: skill.subject || 'english',
       skill_code: skill.code,
       title: skill.title,
       video_title: skill.videoTitle,
@@ -392,7 +392,7 @@ export async function markVideoCompleted({ skillId, bonusStars = 2, studentId = 
 
 export async function recordQuizAttempt({
   grade,
-  subject = 'math',
+  subject = 'english',
   score,
   totalQuestions,
   details = [],
@@ -634,7 +634,7 @@ export async function listLiveUploads({ grade = null } = {}) {
     applyFilter(supabase.from('custom_questions').select('*').order('created_at', { ascending: false })),
     applyFilter(supabase.from('custom_science_items').select('*').order('created_at', { ascending: false })),
     applyFilter(supabase.from('custom_english_items').select('*').order('created_at', { ascending: false })),
-    applyFilter(supabase.from('learning_skills').select('*').eq('is_custom', true).order('created_at', { ascending: false }))
+    applyFilter(supabase.from('learning_skills').select('*').like('id', 'custom-%').order('created_at', { ascending: false }))
   ]);
 
   return {
@@ -834,9 +834,9 @@ export async function createCustomStudioItem(payload) {
 
 export async function createCustomSkill(payload) {
   const grade = coerceGrade(payload.grade, 4);
-  const subject = ['math', 'science', 'english', 'computing', 'art', 'early_years'].includes(payload.subject)
+  const subject = ['english', 'early_years'].includes(payload.subject)
     ? payload.subject
-    : 'math';
+    : 'english';
   const title = String(payload.title || '').trim();
   const videoTitle = String(payload.videoTitle || title).trim();
   if (!title) throw new Error('Skill title is required');
@@ -861,8 +861,7 @@ export async function createCustomSkill(payload) {
     example_json: {
       question: payload.exampleQuestion || title,
       solutionSteps: payload.exampleSteps || [payload.description || 'Review step by step carefully.']
-    },
-    is_custom: true
+    }
   };
 
   if (!hasLiveSupabase()) {

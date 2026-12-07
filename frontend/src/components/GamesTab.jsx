@@ -159,21 +159,54 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
     }
   };
 
-  // 3. Fluency Sprint Pop State
+  // 3. English Speed Sprint State (Age-calibrated pure English)
   const [sprintRunning, setSprintRunning] = useState(false);
   const [sprintScore, setSprintScore] = useState(0);
   const [sprintTime, setSprintTime] = useState(30);
   const [sprintQ, setSprintQ] = useState(null);
 
   const generateSprintQ = () => {
-    const mult = activeGrade <= 3 ? 6 : activeGrade <= 6 ? 12 : 15;
-    const a = 2 + Math.floor(Math.random() * mult);
-    const b = 2 + Math.floor(Math.random() * 9);
-    const useTimes = activeGrade >= 3;
-    const ans = useTimes ? a * b : a + b;
-    const prompt = useTimes ? `${a} × ${b}` : `${a} + ${b}`;
-    const opts = new Set([ans, ans + 2, Math.max(1, ans - 2), ans + 4]);
-    return { prompt, answer: ans, options: [...opts].sort(() => Math.random() - 0.5) };
+    const kgPool = [
+      { prompt: '🐱 "cat" starts with?', answer: 'c', options: ['c', 'a', 'b', 's'] },
+      { prompt: '☀️ "sun" starts with?', answer: 's', options: ['s', 't', 'p', 'm'] },
+      { prompt: '🍎 "apple" starts with?', answer: 'a', options: ['a', 'c', 'd', 'n'] },
+      { prompt: '🐶 "dog" starts with?', answer: 'd', options: ['d', 'b', 's', 'r'] },
+      { prompt: 'Rhymes with "cat"?', answer: 'hat', options: ['hat', 'sun', 'dog', 'pen'] },
+      { prompt: 'Rhymes with "sun"?', answer: 'run', options: ['run', 'cat', 'bag', 'box'] },
+      { prompt: 'Which word is a colour?', answer: 'red', options: ['red', 'ball', 'cup', 'ant'] },
+      { prompt: 'Tap the word "mum"?', answer: 'mum', options: ['mum', 'sun', 'hat', 'cup'] }
+    ];
+    const lowerPool = [
+      { prompt: 'One cat, two ...', answer: 'cats', options: ['cats', 'cat', 'cating', 'cates'] },
+      { prompt: 'Opposite of "hot"?', answer: 'cold', options: ['cold', 'warm', 'red', 'big'] },
+      { prompt: 'Opposite of "big"?', answer: 'small', options: ['small', 'tall', 'loud', 'fast'] },
+      { prompt: 'Which is a vowel?', answer: 'e', options: ['e', 'b', 't', 'k'] },
+      { prompt: 'Capital letter for "ali"?', answer: 'Ali', options: ['Ali', 'ali', 'aLi', 'ALI'] },
+      { prompt: 'Rhymes with "tree"?', answer: 'bee', options: ['bee', 'car', 'sun', 'dog'] }
+    ];
+    const middlePool = [
+      { prompt: 'Past tense of "go"?', answer: 'went', options: ['went', 'goed', 'going', 'goes'] },
+      { prompt: 'Past tense of "run"?', answer: 'ran', options: ['ran', 'runned', 'runs', 'running'] },
+      { prompt: 'Synonym for "happy"?', answer: 'glad', options: ['glad', 'sad', 'late', 'dark'] },
+      { prompt: 'Which word is a verb?', answer: 'jump', options: ['jump', 'table', 'blue', 'quickly'] },
+      { prompt: 'Which word is an adjective?', answer: 'bright', options: ['bright', 'walk', 'city', 'under'] },
+      { prompt: 'Contraction for "cannot"?', answer: "can't", options: ["can't", 'cann', 'canty', 'notcan'] }
+    ];
+    const upperPool = [
+      { prompt: 'Connective for contrast?', answer: 'although', options: ['although', 'therefore', 'firstly', 'moreover'] },
+      { prompt: 'Uses "like" or "as"?', answer: 'simile', options: ['simile', 'metaphor', 'noun', 'prefix'] },
+      { prompt: 'Passive: "was written"?', answer: 'passive', options: ['passive', 'imperative', 'active', 'direct'] },
+      { prompt: 'Synonym for "vivid"?', answer: 'lively', options: ['lively', 'dull', 'quiet', 'plain'] },
+      { prompt: 'Cannot stand alone?', answer: 'subordinate clause', options: ['subordinate clause', 'main clause', 'compound verb', 'noun phrase'] },
+      { prompt: 'Persuasive question?', answer: 'rhetorical', options: ['rhetorical', 'literal', 'phonetic', 'alphabetical'] }
+    ];
+    const pool = activeGrade <= 0 ? kgPool : activeGrade <= 2 ? lowerPool : activeGrade <= 5 ? middlePool : upperPool;
+    const item = pool[Math.floor(Math.random() * pool.length)];
+    return {
+      prompt: item.prompt,
+      answer: item.answer,
+      options: [...item.options].sort(() => Math.random() - 0.5)
+    };
   };
 
   useEffect(() => {
@@ -236,8 +269,8 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
             id: 'sprint',
             icon: '⚡',
             badge: tGrade(activeGrade),
-            title: isAr ? 'سباق السرعة الذهنية' : 'Fluency Sprint Pop',
-            desc: isAr ? 'تحدي ٣٠ ثانية' : '30-second speed boost',
+            title: isAr ? 'سباق الإنجليزية السريع' : 'English Speed Sprint',
+            desc: isAr ? 'تحدي ٣٠ ثانية' : '30-second English boost',
             activeBg: 'bg-[#8f1d21]'
           }
         ].map((g) => {
@@ -269,7 +302,7 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-extrabold">
-                {isAr ? '🔵 فقاعات الرياضيات والمفاهيم العائمة' : '🔵 Floating Math & Concept Bubbles'}
+                {isAr ? '🔵 فقاعات الكلمات الإنجليزية العائمة' : '🔵 Floating English Word Bubbles'}
               </h2>
               <p className="text-xs text-[var(--muted)]">
                 {isAr
@@ -435,12 +468,12 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
         </SpringCard>
       )}
 
-      {/* Mode 3: Fluency Sprint Pop */}
+      {/* Mode 3: English Speed Sprint */}
       {mode === 'sprint' && (
         <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-6 text-center space-y-5">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-extrabold flex items-center gap-2">
-              <Zap className="h-5 w-5 text-amber-500" /> {isAr ? `سباق السرعة الذهنية (${tGrade(activeGrade)})` : `Fluency Sprint (${tGrade(activeGrade)})`}
+              <Zap className="h-5 w-5 text-amber-500" /> {isAr ? `سباق الإنجليزية السريع (${tGrade(activeGrade)})` : `English Speed Sprint (${tGrade(activeGrade)})`}
             </h2>
             <div className="flex items-center gap-3 text-sm font-extrabold">
               <span className="rounded-full bg-amber-100 dark:bg-amber-900/40 px-3 py-1 text-amber-800 dark:text-amber-200">
@@ -457,7 +490,9 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
               <p className="text-sm text-[var(--muted)]">
                 {sprintTime === 0
                   ? `Time up! Final Sprint Score: ${sprintScore}!`
-                  : 'Solve as many quick mental math problems as you can in 30 seconds!'}
+                  : activeGrade <= 0
+                  ? 'Pick the right letter sound or easy word in 30 seconds!'
+                  : 'Answer as many quick English word & grammar questions as you can in 30 seconds!'}
               </p>
               <SpringButton
                 onClick={startSprint}
@@ -469,15 +504,15 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
             </div>
           ) : sprintQ ? (
             <div className="py-4 space-y-6">
-              <div className="mx-auto inline-block rounded-3xl bg-[#132645] px-10 py-6 text-4xl font-black text-white shadow-xl">
-                {sprintQ.prompt} = ?
+              <div className="mx-auto inline-block rounded-3xl bg-[#132645] px-8 py-5 text-2xl sm:text-3xl font-black text-white shadow-xl">
+                {sprintQ.prompt}
               </div>
               <div className="mx-auto grid max-w-md grid-cols-2 gap-3">
                 {sprintQ.options.map((opt) => (
                   <SpringButton
                     key={opt}
                     onClick={() => answerSprint(opt)}
-                    className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-soft)] py-4 text-xl font-extrabold hover:border-[#0d7377]"
+                    className="rounded-2xl border-2 border-[var(--border)] bg-[var(--surface-soft)] py-4 px-3 text-lg font-extrabold hover:border-[#0d7377]"
                   >
                     {opt}
                   </SpringButton>

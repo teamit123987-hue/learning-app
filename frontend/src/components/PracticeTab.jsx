@@ -348,7 +348,7 @@ export function PracticeTab({
                     }`}
                   >
                     <Pencil className="h-3.5 w-3.5" />
-                    <span>{isAr ? 'مسودة' : 'Scratchpad'}</span>
+                    <span>{isAr ? 'لوح الكلمات' : 'Word Pad'}</span>
                   </SpringButton>
                 </div>
 
@@ -357,12 +357,12 @@ export function PracticeTab({
                   <MathVisuals visual={currentQuestion.visual} />
                 </div>
 
-                {/* Interactive Scratchpad Canvas */}
+                {/* Interactive Letter & Word Pad */}
                 {showScratchpad && (
                   <div className="rounded-2xl border-2 border-dashed border-sky-400 bg-sky-50/50 dark:bg-slate-900/60 p-3">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-xs font-bold text-sky-700 dark:text-sky-300">
-                        ✏️ Rough Work Pad (Draw with mouse or finger)
+                        ✏️ Letter &amp; Word Pad (Trace with mouse or finger)
                       </span>
                       <button
                         type="button"

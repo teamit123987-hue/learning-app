@@ -1,6 +1,7 @@
 /**
- * Builds rich Cambridge curriculum skill definitions & dynamic practice question generators
- * so kids from Grade 1 to Grade 9 get endless interactive IXL-style questions with visuals.
+ * Builds grade-calibrated English Language skills & dynamic English practice generators
+ * (Phonics, Sight Words, Vocabulary, Grammar, Punctuation & Reading Comprehension)
+ * strictly for English Learning from KG 1 (age 4) through Grade 9.
  */
 
 export function makeSkill({
@@ -8,11 +9,12 @@ export function makeSkill({
   code,
   grade,
   topicId,
+  subject = 'english',
   title,
   cambridgeCode,
   videoTitle,
-  duration = 32,
-  scene = 'numberLine',
+  duration = 28,
+  scene = 'englishCard',
   subtitleSteps,
   checkpoint,
   keywords = [],
@@ -25,7 +27,7 @@ export function makeSkill({
     code,
     grade,
     topicId,
-    subject: 'math',
+    subject,
     title,
     cambridgeCode,
     videoTitle: videoTitle || title,
@@ -50,28 +52,87 @@ function shuffle(arr) {
   return copy;
 }
 
-function uniqueChoices(correct, candidates) {
-  const set = new Set([String(correct)]);
-  for (const c of candidates) {
-    if (set.size >= 4) break;
-    set.add(String(c));
-  }
-  let offset = 1;
-  while (set.size < 4) {
-    const num = Number(correct);
-    if (!Number.isNaN(num)) {
-      set.add(String(num + offset));
-    } else {
-      set.add(`${correct} (${offset})`);
-    }
-    offset++;
-  }
-  return shuffle([...set]);
-}
+const KG1_PHONICS_CARDS = [
+  { letter: 'S', sound: '/s/', word: 'Sun ☀️', distractors: ['Apple 🍎', 'Cat 🐱', 'Ball ⚽'] },
+  { letter: 'A', sound: '/a/', word: 'Apple 🍎', distractors: ['Sun ☀️', 'Dog 🐶', 'Fish 🐟'] },
+  { letter: 'T', sound: '/t/', word: 'Tiger 🐯', distractors: ['Sun ☀️', 'Apple 🍎', 'Duck 🦆'] },
+  { letter: 'C', sound: '/k/', word: 'Cat 🐱', distractors: ['Moon 🌙', 'Star ⭐', 'Bus 🚌'] },
+  { letter: 'B', sound: '/b/', word: 'Ball ⚽', distractors: ['Sun ☀️', 'Cat 🐱', 'Ant 🐜'] },
+  { letter: 'D', sound: '/d/', word: 'Dog 🐶', distractors: ['Apple 🍎', 'Hat 🎩', 'Tree 🌳'] }
+];
 
-/**
- * Generates fresh, grade-calibrated Cambridge math questions when a learner continues practicing toward SmartScore 100.
- */
+const CVC_CARDS = [
+  { letters: ['C', 'A', 'T'], word: 'cat 🐱', clue: 'Meow pet', distractors: ['dog 🐶', 'sun ☀️', 'bus 🚌'] },
+  { letters: ['S', 'U', 'N'], word: 'sun ☀️', clue: 'Warm yellow sky light', distractors: ['hat 🎩', 'cat 🐱', 'cup 🥤'] },
+  { letters: ['H', 'A', 'T'], word: 'hat 🎩', clue: 'Wear it on your head', distractors: ['dog 🐶', 'bed 🛏️', 'pen 🖊️'] },
+  { letters: ['D', 'O', 'G'], word: 'dog 🐶', clue: 'Happy puppy friend', distractors: ['cat 🐱', 'sun ☀️', 'bus 🚌'] }
+];
+
+const PLURAL_CARDS = [
+  { sg: 'apple', pl: 'apples', wrong: ['applez', 'applees', 'appls'] },
+  { sg: 'box', pl: 'boxes', wrong: ['boxs', 'boxies', 'boxen'] },
+  { sg: 'bus', pl: 'buses', wrong: ['buss', 'busz', 'busses'] },
+  { sg: 'book', pl: 'books', wrong: ['bookes', 'bookies', 'bookz'] }
+];
+
+const PAST_TENSE_CARDS = [
+  { base: 'walk', past: 'walked', wrong: ['walking', 'walks', 'walked-ed'] },
+  { base: 'go', past: 'went', wrong: ['goed', 'going', 'goes'] },
+  { base: 'see', past: 'saw', wrong: ['seed', 'seeing', 'seen'] },
+  { base: 'play', past: 'played', wrong: ['plaied', 'playing', 'plays'] }
+];
+
+const CONJUNCTION_CARDS = [
+  {
+    prompt: 'Maya wore her warm coat ___ it was cold outside.',
+    answer: 'because',
+    wrong: ['or', 'until', 'without'],
+    explanation: '"because" explains the reason why Maya wore her coat.'
+  },
+  {
+    prompt: 'Ali finished reading early, ___ he started a new story.',
+    answer: 'so',
+    wrong: ['because', 'unless', 'while'],
+    explanation: '"so" shows the result of finishing early.'
+  },
+  {
+    prompt: '___ it rained all morning, the team still smiled.',
+    answer: 'Although',
+    wrong: ['Because', 'And', 'Too'],
+    explanation: '"Although" connects two contrasting ideas smoothly.'
+  }
+];
+
+const MODAL_FIGURATIVE_CARDS = [
+  {
+    prompt: 'Which sentence is a SIMILE (using "like" or "as")?',
+    answer: 'The white clouds floated like soft cotton.',
+    wrong: ['The clouds are in the sky.', 'We walked home early.', 'Open the blue book now.'],
+    explanation: 'A simile compares two things using "like" or "as".'
+  },
+  {
+    prompt: 'Pick the modal verb showing strong advice: "You ___ look both ways before crossing."',
+    answer: 'should',
+    wrong: ['never', 'happy', 'quickly'],
+    explanation: '"should" gives clear helpful advice.'
+  }
+];
+
+const CONNECTIVE_UPPER_CARDS = [
+  {
+    prompt: 'Choose the best formal contrasting connective: "The ocean voyage was risky; ___, the sailors navigated safely."',
+    answer: 'nevertheless',
+    wrong: ['because', 'for example', 'so'],
+    explanation: '"nevertheless" signals strong formal contrast after a semicolon.'
+  },
+  {
+    prompt: 'Identify the literary device: "The wind whispered secrets through the tall palm trees."',
+    answer: 'Personification',
+    wrong: ['Simile', 'Pronoun', 'Rhyme'],
+    explanation: 'Giving human whispering to wind is personification.'
+  }
+];
+
 export function generateDynamicQuestion(skill, index = 0) {
   const bank = skill.questionBank || [];
   if (index < bank.length) {
@@ -84,164 +145,94 @@ export function generateDynamicQuestion(skill, index = 0) {
     return { ...fallback, id: `${skill.id}-q-${index}` };
   }
 
-  if (key === 'count_to_20') {
-    const target = 3 + ((index * 3) % 16);
-    const items = ['🍎', '⭐', '🐪', '🌸', '🐟'];
-    const emoji = items[index % items.length];
+  if (key === 'kg1_phonics') {
+    const c = KG1_PHONICS_CARDS[index % KG1_PHONICS_CARDS.length];
     return {
       id: `${skill.id}-dyn-${index}`,
       type: 'choice',
-      prompt: `Count the ${emoji} objects carefully. How many are there?`,
-      visual: { kind: 'dotGrid', count: target, emoji },
-      choices: uniqueChoices(target, [target - 1, target + 1, target + 2, Math.max(1, target - 2)]),
-      answer: String(target),
-      explanation: `Count one by one from left to right: there are ${target} ${emoji} in total.`
+      prompt: `Which picture starts with "${c.letter}"?`,
+      visual: { kind: 'englishCard', badge: `LETTER ${c.letter}`, word: c.letter, emoji: '🔤', hint: `Sound ${c.sound}` },
+      choices: shuffle([c.word, ...c.distractors.slice(0, 2)]),
+      answer: c.word,
+      explanation: `${c.word} starts with the sound ${c.sound}!`
     };
   }
 
-  if (key === 'add_within_20') {
-    const a = 2 + (index % 9);
-    const b = 1 + ((index * 2) % 9);
-    const sum = a + b;
+  if (key === 'kg2_cvc') {
+    const c = CVC_CARDS[index % CVC_CARDS.length];
     return {
       id: `${skill.id}-dyn-${index}`,
       type: 'choice',
-      prompt: `What is ${a} + ${b}?`,
-      visual: { kind: 'additionBlocks', a, b },
-      choices: uniqueChoices(sum, [sum - 1, sum + 1, sum + 2, Math.max(1, sum - 2)]),
-      answer: String(sum),
-      explanation: `Start at ${a} on the number line and count on ${b} steps: ${a} + ${b} = ${sum}.`
+      prompt: `Blend the sounds ${c.letters.join(' - ')}. What word do they make?`,
+      visual: { kind: 'phonicsTiles', letters: c.letters, emoji: '✨', hint: c.clue },
+      choices: shuffle([c.word, ...c.distractors]),
+      answer: c.word,
+      explanation: `${c.letters.join(' + ')} spells ${c.word}!`
     };
   }
 
-  if (key === 'sub_within_20') {
-    const a = 8 + (index % 11);
-    const b = 2 + (index % 6);
-    const diff = a - b;
+  if (key === 'g1_sight_vowel' || key === 'g2_plurals_verbs') {
+    const p = PLURAL_CARDS[index % PLURAL_CARDS.length];
     return {
       id: `${skill.id}-dyn-${index}`,
       type: 'choice',
-      prompt: `Solve: ${a} − ${b} = ?`,
-      visual: { kind: 'numberLineJump', start: a, jump: -b, min: 0, max: 20 },
-      choices: uniqueChoices(diff, [diff + 1, diff - 1, diff + 2, a + b]),
-      answer: String(diff),
-      explanation: `Start at ${a} and jump back ${b} spaces to land on ${diff}.`
+      prompt: `What is the plural of "${p.sg}" (more than one)?`,
+      visual: { kind: 'englishCard', badge: 'PLURAL WORDS', word: `1 ${p.sg} → 2 ?`, emoji: '📚', hint: 'Add -s or -es after x/s' },
+      choices: shuffle([p.pl, ...p.wrong]),
+      answer: p.pl,
+      explanation: `More than one ${p.sg} is "${p.pl}".`
     };
   }
 
-  if (key === 'place_value_100') {
-    const tens = 2 + (index % 7);
-    const ones = 1 + ((index * 3) % 8);
-    const value = tens * 10 + ones;
+  if (key === 'g3_past_punct') {
+    const item = PAST_TENSE_CARDS[index % PAST_TENSE_CARDS.length];
     return {
       id: `${skill.id}-dyn-${index}`,
       type: 'choice',
-      prompt: `Which number has ${tens} tens and ${ones} ones?`,
-      visual: { kind: 'baseTen', tens, ones },
-      choices: uniqueChoices(value, [ones * 10 + tens, value + 10, value - 1]),
-      answer: String(value),
-      explanation: `${tens} tens = ${tens * 10}, plus ${ones} ones = ${value}.`
+      prompt: `Choose the PAST TENSE of "${item.base}" (Yesterday, I ___):`,
+      visual: { kind: 'sentenceFocus', parts: ['Yesterday, I', '___', 'at school.'], highlightIndex: 1 },
+      choices: shuffle([item.past, ...item.wrong]),
+      answer: item.past,
+      explanation: `The past tense of "${item.base}" is "${item.past}".`
     };
   }
 
-  if (key === 'mult_facts') {
-    const tables = [2, 3, 4, 5, 8, 10];
-    const a = tables[index % tables.length];
-    const b = 2 + ((index * 2) % 9);
-    const prod = a * b;
-    return {
-      id: `${skill.id}-dyn-${index}`,
-      type: 'input',
-      prompt: `Calculate: ${a} × ${b} = ?`,
-      visual: { kind: 'arrayDots', rows: a, cols: b },
-      answer: String(prod),
-      explanation: `${a} groups of ${b} equals ${prod} (${a} × ${b} = ${prod}).`
-    };
-  }
-
-  if (key === 'equiv_fractions') {
-    const baseNum = 1 + (index % 3);
-    const baseDen = baseNum + 1 + (index % 3);
-    const factor = 2 + (index % 3);
-    const ansNum = baseNum * factor;
-    const ansDen = baseDen * factor;
+  if (key === 'g4_conjunctions' || key === 'g6_clauses_passive') {
+    const item = CONJUNCTION_CARDS[index % CONJUNCTION_CARDS.length];
     return {
       id: `${skill.id}-dyn-${index}`,
       type: 'choice',
-      prompt: `Which fraction is equivalent to ${baseNum}/${baseDen}?`,
-      visual: { kind: 'fractionCompare', num: baseNum, den: baseDen },
-      choices: uniqueChoices(`${ansNum}/${ansDen}`, [
-        `${ansNum + 1}/${ansDen}`,
-        `${baseNum + 1}/${baseDen + 1}`,
-        `${ansNum}/${ansDen + 2}`
-      ]),
-      answer: `${ansNum}/${ansDen}`,
-      explanation: `Multiply both numerator and denominator by ${factor}: (${baseNum}×${factor})/(${baseDen}×${factor}) = ${ansNum}/${ansDen}.`
+      prompt: item.prompt,
+      visual: { kind: 'englishCard', badge: 'GRAMMAR LINK', word: 'Connect Clauses', emoji: '🔗', hint: 'Check meaning of both clauses' },
+      choices: shuffle([item.answer, ...item.wrong]),
+      answer: item.answer,
+      explanation: item.explanation
     };
   }
 
-  if (key === 'area_perimeter') {
-    const w = 4 + (index % 8);
-    const h = 3 + ((index * 2) % 6);
-    const isArea = index % 2 === 0;
-    const ans = isArea ? w * h : 2 * (w + h);
-    return {
-      id: `${skill.id}-dyn-${index}`,
-      type: 'input',
-      prompt: isArea
-        ? `Find the AREA (in cm²) of a rectangle with length ${w} cm and width ${h} cm.`
-        : `Find the PERIMETER (in cm) of a rectangle with length ${w} cm and width ${h} cm.`,
-      visual: { kind: 'rectangleMeasure', width: w, height: h },
-      answer: String(ans),
-      explanation: isArea
-        ? `Area = length × width = ${w} × ${h} = ${ans} cm².`
-        : `Perimeter = 2 × (length + width) = 2 × (${w} + ${h}) = ${ans} cm.`
-    };
-  }
-
-  if (key === 'percent_of_number') {
-    const percents = [10, 20, 25, 50, 75];
-    const pct = percents[index % percents.length];
-    const base = [40, 60, 80, 120, 200][index % 5];
-    const ans = (pct / 100) * base;
-    return {
-      id: `${skill.id}-dyn-${index}`,
-      type: 'input',
-      prompt: `What is ${pct}% of ${base}?`,
-      visual: { kind: 'percentBar', percent: pct, total: base },
-      answer: String(ans),
-      explanation: `${pct}% means ${pct}/100. (${pct} ÷ 100) × ${base} = ${ans}.`
-    };
-  }
-
-  if (key === 'linear_equation') {
-    const m = 2 + (index % 5);
-    const x = 2 + ((index * 3) % 8);
-    const c = 1 + (index % 7);
-    const rhs = m * x + c;
-    return {
-      id: `${skill.id}-dyn-${index}`,
-      type: 'input',
-      prompt: `Solve for x: ${m}x + ${c} = ${rhs}`,
-      visual: { kind: 'balanceScale', left: `${m}x + ${c}`, right: `${rhs}` },
-      answer: String(x),
-      explanation: `Subtract ${c} from both sides: ${m}x = ${rhs - c}. Then divide by ${m}: x = ${x}.`
-    };
-  }
-
-  if (key === 'gradient_line') {
-    const m = 1 + (index % 4);
-    const c = (index % 5) - 2;
-    const x = 2 + (index % 3);
-    const y = m * x + c;
+  if (key === 'g5_modals_figurative') {
+    const item = MODAL_FIGURATIVE_CARDS[index % MODAL_FIGURATIVE_CARDS.length];
     return {
       id: `${skill.id}-dyn-${index}`,
       type: 'choice',
-      prompt: `For the line y = ${m}x ${c >= 0 ? `+ ${c}` : `- ${Math.abs(c)}`}, what is y when x = ${x}?`,
-      visual: { kind: 'coordPoint', x, y, m, c },
-      choices: uniqueChoices(y, [y + 2, y - 1, m + c]),
-      answer: String(y),
-      explanation: `Substitute x = ${x}: y = ${m}(${x}) ${c >= 0 ? `+ ${c}` : `- ${Math.abs(c)}`} = ${y}.`
+      prompt: item.prompt,
+      visual: { kind: 'englishCard', badge: 'CAMBRIDGE 0058', word: 'Style & Modals', emoji: '✍️', hint: 'Look for comparison words or modal tone' },
+      choices: shuffle([item.answer, ...item.wrong]),
+      answer: item.answer,
+      explanation: item.explanation
+    };
+  }
+
+  if (key === 'g7_rhetoric_connectives' || key === 'g8_9_exam_analysis') {
+    const item = CONNECTIVE_UPPER_CARDS[index % CONNECTIVE_UPPER_CARDS.length];
+    return {
+      id: `${skill.id}-dyn-${index}`,
+      type: 'choice',
+      prompt: item.prompt,
+      visual: { kind: 'englishCard', badge: 'LOWER SECONDARY 0861', word: 'Precision & Effect', emoji: '📖', hint: 'Read tone and logic carefully' },
+      choices: shuffle([item.answer, ...item.wrong]),
+      answer: item.answer,
+      explanation: item.explanation
     };
   }
 

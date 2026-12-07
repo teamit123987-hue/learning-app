@@ -3,6 +3,65 @@ import React from 'react';
 export function MathVisuals({ visual }) {
   if (!visual) return null;
 
+  if (visual.kind === 'englishCard') {
+    return (
+      <div className="my-3 inline-flex items-center gap-3.5 rounded-2xl border-2 border-[#0d7377]/30 bg-teal-50/70 dark:bg-slate-800 px-5 py-3.5 shadow-xs">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white dark:bg-slate-900 text-2xl shadow-xs">
+          {visual.emoji || '📖'}
+        </span>
+        <div className="min-w-0 text-left">
+          {visual.badge && (
+            <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#0d7377] dark:text-teal-300">
+              {visual.badge}
+            </p>
+          )}
+          <p className="font-serif-display text-xl font-extrabold text-[#132645] dark:text-white">
+            {visual.word}
+          </p>
+          {visual.hint && <p className="text-xs font-semibold text-[var(--muted)]">{visual.hint}</p>}
+        </div>
+      </div>
+    );
+  }
+
+  if (visual.kind === 'phonicsTiles') {
+    return (
+      <div className="my-3 inline-flex flex-col gap-2 rounded-2xl border-2 border-amber-300/60 bg-amber-50/70 dark:bg-slate-800 px-5 py-3.5 shadow-xs">
+        <div className="flex items-center gap-2">
+          <span className="text-2xl mr-1">{visual.emoji || '🔤'}</span>
+          {(visual.letters || []).map((ch, idx) => (
+            <span
+              key={idx}
+              className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#132645] text-lg font-black text-amber-300 shadow"
+            >
+              {ch}
+            </span>
+          ))}
+        </div>
+        {visual.hint && <span className="text-xs font-bold text-[var(--muted)]">{visual.hint}</span>}
+      </div>
+    );
+  }
+
+  if (visual.kind === 'sentenceFocus') {
+    return (
+      <div className="my-3 inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-3 text-base font-bold">
+        {(visual.parts || []).map((part, idx) => (
+          <span
+            key={idx}
+            className={
+              idx === visual.highlightIndex
+                ? 'rounded-lg bg-amber-200 dark:bg-amber-800/70 px-2.5 py-0.5 font-extrabold text-[#132645] dark:text-amber-100 underline decoration-[#0d7377] decoration-2'
+                : 'text-[var(--ink)]'
+            }
+          >
+            {part}
+          </span>
+        ))}
+      </div>
+    );
+  }
+
   if (visual.kind === 'dotGrid') {
     const count = Math.max(0, Math.min(20, Number(visual.count) || 0));
     const emoji = visual.emoji || '⭐';

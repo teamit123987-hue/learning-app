@@ -170,7 +170,8 @@ export function EnglishStudioTab({
           .map((r) => r[0].transcript)
           .join(' ');
         setSpokenTranscript(transcript);
-        if (event.results[0]?.isFinal && computeMatchPercent(speakTargetPhrase, transcript) >= 50) {
+        const minPassScore = activeGrade <= 0 ? 25 : 50;
+        if (event.results[0]?.isFinal && computeMatchPercent(speakTargetPhrase, transcript) >= minPassScore) {
           await handleCompleteSpeaking();
         }
       };
@@ -458,7 +459,7 @@ export function EnglishStudioTab({
                 🎤 {t('tabSpeaking')} • {tGrade(activeGrade)}
               </span>
               <SpringButton
-                onClick={() => speakText(speakTargetPhrase, { rate: 0.9, enabled: audioEnabled })}
+                onClick={() => speakText(speakTargetPhrase, { rate: activeGrade <= 0 ? 0.8 : 0.9, enabled: audioEnabled })}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[#132645] px-3.5 py-2 text-xs font-bold text-white"
               >
                 <Volume2 className="h-3.5 w-3.5" /> {t('hearModelVoice')}
@@ -601,21 +602,26 @@ export function EnglishStudioTab({
           <SpringCard hoverLift={false} className="lg:col-span-6 rounded-3xl card-elevated p-5 sm:p-6 space-y-4">
             <h3 className="font-serif-display text-lg sm:text-xl font-bold">{t('guidedWritingStudio')}</h3>
             <p className="text-xs font-semibold text-[var(--muted)]">{eng.writingPrompt}</p>
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {eng.writingKeywords.map((kw) => {
                 const used = essay.toLowerCase().includes(kw.toLowerCase());
                 return (
-                  <span
+                  <button
+                    type="button"
                     key={kw}
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                    onClick={() => {
+                      speakText(kw, { rate: 0.85, enabled: audioEnabled });
+                      setEssay((prev) => (prev.trim() ? `${prev.trim()} ${kw}` : kw));
+                    }}
+                    className={`rounded-full px-3 py-1.5 text-xs font-extrabold transition ${
                       used
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-[var(--surface-soft)] border border-[var(--border)] text-[var(--muted)]'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-[var(--surface-soft)] border border-[var(--border)] text-[var(--ink)] hover:border-[#0d7377]'
                     }`}
                   >
-                    {used ? '✓ ' : ''}
+                    {used ? '✓ ' : '+ '}
                     {kw}
-                  </span>
+                  </button>
                 );
               })}
             </div>
@@ -623,17 +629,24 @@ export function EnglishStudioTab({
             <textarea
               id="english-writing-box"
               name="englishWriting"
-              rows={4}
+              rows={activeGrade <= 0 ? 3 : 4}
               value={essay}
               onChange={(e) => setEssay(e.target.value)}
-              placeholder="Write your clear Cambridge sentence or paragraph here..."
+              placeholder={
+                activeGrade <= 0
+                  ? 'Tap any word button above (like cat or sun) or type 1 short word...'
+                  : 'Write your clear Cambridge English sentence or paragraph here...'
+              }
               className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 text-sm outline-none focus:border-[#0d7377]"
             />
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-bold text-[var(--muted)]">{wordCount} {t('wordsWritten')}</span>
+              <span className="text-xs font-bold text-[var(--muted)]">
+                {wordCount} {t('wordsWritten')}
+                {activeGrade <= 0 ? ' (1+ word for KG 1!)' : ''}
+              </span>
               <SpringButton
-                disabled={wordCount < 4}
+                disabled={wordCount < (activeGrade <= 0 ? 1 : 4)}
                 onClick={handleCheckWriting}
                 className="rounded-xl bg-[#8f1d21] px-5 py-2.5 text-xs font-extrabold text-white disabled:opacity-40 flex items-center gap-1.5"
               >

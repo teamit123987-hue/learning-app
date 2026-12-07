@@ -13,14 +13,10 @@ import {
   Gamepad2,
   Sparkles,
   BarChart3,
-  Sliders,
-  FlaskConical,
   BookOpen,
   Headphones,
   Mic,
   Pencil,
-  Cpu,
-  Palette,
   GraduationCap,
   X,
   Star,
@@ -44,10 +40,7 @@ import { VideoCoursesTab } from './components/VideoCoursesTab';
 import { PracticeTab } from './components/PracticeTab';
 import { GamesTab } from './components/GamesTab';
 import { QuizzesTab } from './components/QuizzesTab';
-import { VisualLabTab } from './components/VisualLabTab';
-import { ScienceStudioTab } from './components/ScienceStudioTab';
 import { EnglishStudioTab } from './components/EnglishStudioTab';
-import { ComputingArtTab } from './components/ComputingArtTab';
 import { AnalyticsTab } from './components/AnalyticsTab';
 import { AdminPanelTab } from './components/AdminPanelTab';
 
@@ -61,15 +54,10 @@ const TABS = [
   { id: 'listening', groupKey: 'grpCore', labelKey: 'tabListening', guideKey: 'guideListening', icon: Headphones },
   { id: 'reading', groupKey: 'grpCore', labelKey: 'tabReading', guideKey: 'guideReading', icon: BookOpen },
   { id: 'speaking', groupKey: 'grpCore', labelKey: 'tabSpeaking', guideKey: 'guideSpeaking', icon: Mic },
-  { id: 'writing', groupKey: 'grpCore', labelKey: 'tabWriting', guideKey: 'guideWriting', icon: Pencil },
-
-  { id: 'computing', groupKey: 'grpStudios', labelKey: 'tabComputing', guideKey: 'guideComputing', icon: Cpu },
-  { id: 'art', groupKey: 'grpStudios', labelKey: 'tabArt', guideKey: 'guideArt', icon: Palette },
-  { id: 'science', groupKey: 'grpStudios', labelKey: 'tabScience', guideKey: 'guideScience', icon: FlaskConical },
-  { id: 'lab', groupKey: 'grpStudios', labelKey: 'tabLab', guideKey: 'guideLab', icon: Sliders }
+  { id: 'writing', groupKey: 'grpCore', labelKey: 'tabWriting', guideKey: 'guideWriting', icon: Pencil }
 ];
 
-const TAB_GROUP_KEYS = ['grpLearning', 'grpCore', 'grpStudios'];
+const TAB_GROUP_KEYS = ['grpLearning', 'grpCore'];
 
 const isAdminPath = () =>
   typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/admin';
@@ -341,7 +329,6 @@ function AppShell({ uiLang, setUiLang }) {
 
   const activeTabMeta = TABS.find((tb) => tb.id === activeTab) || TABS[0];
   const isLanguageCoreTab = ['listening', 'reading', 'speaking', 'writing'].includes(activeTab);
-  const isComputingArtTab = ['computing', 'art'].includes(activeTab);
 
   if (loading && !isAdminRoute) {
     return (
@@ -775,18 +762,6 @@ function AppShell({ uiLang, setUiLang }) {
                     onQuizSaved={(nextState) => setStudentState(nextState)}
                   />
                 )}
-                {activeTab === 'lab' && (
-                  <VisualLabTab activeGrade={activeGrade} audioEnabled={audioEnabled} />
-                )}
-                {activeTab === 'science' && (
-                  <ScienceStudioTab
-                    curriculum={curriculum}
-                    activeGrade={activeGrade}
-                    arabicHints={arabicHints}
-                    audioEnabled={audioEnabled}
-                    onAwardSaved={(nextState) => setStudentState(nextState)}
-                  />
-                )}
                 {isLanguageCoreTab && (
                   <EnglishStudioTab
                     curriculum={curriculum}
@@ -795,16 +770,6 @@ function AppShell({ uiLang, setUiLang }) {
                     arabicHints={arabicHints}
                     audioEnabled={audioEnabled}
                     onSubTabChange={(m) => setActiveTab(m)}
-                    onAwardSaved={(nextState) => setStudentState(nextState)}
-                  />
-                )}
-                {isComputingArtTab && (
-                  <ComputingArtTab
-                    curriculum={curriculum}
-                    activeGrade={activeGrade}
-                    initialMode={activeTab}
-                    arabicHints={arabicHints}
-                    audioEnabled={audioEnabled}
                     onAwardSaved={(nextState) => setStudentState(nextState)}
                   />
                 )}

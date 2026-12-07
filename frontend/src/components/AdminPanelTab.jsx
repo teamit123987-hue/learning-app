@@ -7,7 +7,6 @@ import {
   Film,
   HelpCircle,
   BookOpen,
-  FlaskConical,
   Plus,
   ExternalLink,
   RefreshCw,
@@ -20,7 +19,6 @@ const ADMIN_SECTIONS = [
   { id: 'file', label: 'Upload File / Media', icon: UploadCloud },
   { id: 'question', label: 'Add Quiz / Practice Q', icon: HelpCircle },
   { id: 'english', label: 'Add L·R·S·W Lesson', icon: BookOpen },
-  { id: 'studio', label: 'Add Science / Comp / Art', icon: FlaskConical },
   { id: 'skill', label: 'Add New Video Skill', icon: Film }
 ];
 
@@ -31,9 +29,6 @@ const TARGET_TABS = [
   { id: 'speaking', label: 'Speaking' },
   { id: 'writing', label: 'Writing' },
   { id: 'practice', label: 'Skill Practice' },
-  { id: 'science', label: 'Science Lab' },
-  { id: 'computing', label: 'Computing (0059/0860)' },
-  { id: 'art', label: 'Art & Design (0067)' },
   { id: 'worksheets', label: 'Printable Worksheets' }
 ];
 
@@ -84,17 +79,8 @@ export function AdminPanelTab({
   const [engAnswer, setEngAnswer] = useState('');
   const [engArabic, setEngArabic] = useState('');
 
-  // Form 4: Custom Science / Computing / Art Activity (custom_science_items)
-  const [stSubject, setStSubject] = useState('science');
-  const [stStrand, setStStrand] = useState('Biology');
-  const [stTitle, setStTitle] = useState('');
-  const [stSummary, setStSummary] = useState('');
-  const [stCheckQ, setStCheckQ] = useState('');
-  const [stCheckChoices, setStCheckChoices] = useState('');
-  const [stCheckAnswer, setStCheckAnswer] = useState('');
-
-  // Form 5: Custom Video Skill (learning_skills)
-  const [skSubject, setSkSubject] = useState('math');
+  // Form 4: Custom Video Skill (learning_skills)
+  const [skSubject, setSkSubject] = useState('english');
   const [skTitle, setSkTitle] = useState('');
   const [skVideoTitle, setSkVideoTitle] = useState('');
   const [skVideoUrl, setSkVideoUrl] = useState('');
@@ -232,34 +218,6 @@ export function AdminPanelTab({
       setEngChoices('');
       setEngAnswer('');
       await notifySuccess(`Added ${engMode.toUpperCase()} lesson "${engTitle}"!`);
-    } catch (err) {
-      setStatusMsg({ type: 'error', text: err.message });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleCreateStudio = async (e) => {
-    e.preventDefault();
-    setSubmitting(true);
-    setStatusMsg(null);
-    try {
-      await api.createCustomStudioItem({
-        grade: formGrade,
-        subject: stSubject,
-        strand: stStrand,
-        title: stTitle,
-        summary: stSummary,
-        checkQuestion: stCheckQ,
-        checkChoicesText: stCheckChoices,
-        checkAnswer: stCheckAnswer
-      });
-      setStTitle('');
-      setStSummary('');
-      setStCheckQ('');
-      setStCheckChoices('');
-      setStCheckAnswer('');
-      await notifySuccess(`Published ${stSubject.toUpperCase()} module "${stTitle}"!`);
     } catch (err) {
       setStatusMsg({ type: 'error', text: err.message });
     } finally {
@@ -424,7 +382,7 @@ export function AdminPanelTab({
                   type="text"
                   value={resTitle}
                   onChange={(e) => setResTitle(e.target.value)}
-                  placeholder="e.g., Cambridge Primary Maths Worksheet 1"
+                  placeholder="e.g., Cambridge English Reading Worksheet 1"
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
                 />
               </div>
@@ -436,7 +394,7 @@ export function AdminPanelTab({
                   type="text"
                   value={resCode}
                   onChange={(e) => setResCode(e.target.value)}
-                  placeholder="e.g., 3Nf.01 or 0059-5CT"
+                  placeholder="e.g., 1Rw.01 or KG1-S"
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
                 />
               </div>
@@ -535,7 +493,7 @@ export function AdminPanelTab({
                   type="text"
                   value={qPrompt}
                   onChange={(e) => setQPrompt(e.target.value)}
-                  placeholder="e.g., What is 3/4 expressed as a percentage?"
+                  placeholder="e.g., Which word rhymes with 'cat'?"
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
                 />
               </div>
@@ -546,7 +504,7 @@ export function AdminPanelTab({
                     type="text"
                     value={qChoices}
                     onChange={(e) => setQChoices(e.target.value)}
-                    placeholder="25%, 50%, 75%, 90%"
+                    placeholder="hat, sun, dog, cup"
                     className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -558,7 +516,7 @@ export function AdminPanelTab({
                   type="text"
                   value={qAnswer}
                   onChange={(e) => setQAnswer(e.target.value)}
-                  placeholder="e.g., 75%"
+                  placeholder="e.g., hat"
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
                 />
               </div>
@@ -568,7 +526,7 @@ export function AdminPanelTab({
                   type="text"
                   value={qHint}
                   onChange={(e) => setQHint(e.target.value)}
-                  placeholder="Multiply top & bottom by 25..."
+                  placeholder="Listen to the -at ending sound..."
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
                 />
               </div>
@@ -578,7 +536,7 @@ export function AdminPanelTab({
                   type="text"
                   value={qExplain}
                   onChange={(e) => setQExplain(e.target.value)}
-                  placeholder="3/4 = 75/100 = 75%."
+                  placeholder="cat and hat both end with -at."
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
                 />
               </div>
@@ -704,95 +662,7 @@ export function AdminPanelTab({
             </form>
           )}
 
-          {/* 4. Add Science / Computing / Art Activity */}
-          {section === 'studio' && (
-            <form onSubmit={handleCreateStudio} className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-xs font-bold mb-1">Cambridge Subject Studio</label>
-                <select
-                  value={stSubject}
-                  onChange={(e) => setStSubject(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm font-semibold"
-                >
-                  <option value="science">🔬 Science (0097 / 0893)</option>
-                  <option value="computing">💻 Computing (0059 / 0860)</option>
-                  <option value="art">🎨 Art &amp; Design (0067)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold mb-1">Strand Name</label>
-                <input
-                  type="text"
-                  value={stStrand}
-                  onChange={(e) => setStStrand(e.target.value)}
-                  placeholder="Biology / Programming / Making"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-bold mb-1">Activity Title *</label>
-                <input
-                  required
-                  type="text"
-                  value={stTitle}
-                  onChange={(e) => setStTitle(e.target.value)}
-                  placeholder="e.g., How Solar Panels Power Lights"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-bold mb-1">Concept Summary *</label>
-                <textarea
-                  required
-                  rows={2}
-                  value={stSummary}
-                  onChange={(e) => setStSummary(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-3 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold mb-1">Check Question *</label>
-                <input
-                  required
-                  type="text"
-                  value={stCheckQ}
-                  onChange={(e) => setStCheckQ(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold mb-1">Choices (Comma separated)</label>
-                <input
-                  type="text"
-                  value={stCheckChoices}
-                  onChange={(e) => setStCheckChoices(e.target.value)}
-                  placeholder="Light energy, Sound waves, Magnet"
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold mb-1">Correct Choice *</label>
-                <input
-                  required
-                  type="text"
-                  value={stCheckAnswer}
-                  onChange={(e) => setStCheckAnswer(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <SpringButton
-                  type="submit"
-                  disabled={submitting}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-[#8f1d21] px-6 py-3 text-sm font-extrabold text-white"
-                >
-                  <Plus className="h-4 w-4" /> {submitting ? 'Publishing...' : 'Publish Activity'}
-                </SpringButton>
-              </div>
-            </form>
-          )}
-
-          {/* 5. Add Custom Video Skill */}
+          {/* 4. Add Custom Video Skill */}
           {section === 'skill' && (
             <form onSubmit={handleCreateSkill} className="grid gap-4 sm:grid-cols-2">
               <div>
@@ -802,11 +672,8 @@ export function AdminPanelTab({
                   onChange={(e) => setSkSubject(e.target.value)}
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm font-semibold"
                 >
-                  <option value="math">Mathematics (0096 / 0862)</option>
-                  <option value="computing">Computing (0059 / 0860)</option>
-                  <option value="science">Science (0097 / 0893)</option>
-                  <option value="english">English (0058 / 0861)</option>
-                  <option value="art">Art &amp; Design (0067)</option>
+                  <option value="english">Cambridge English (0058 / 0861)</option>
+                  <option value="early_years">Early Years English (KG 1 – KG 2)</option>
                 </select>
               </div>
               <div>
@@ -816,7 +683,7 @@ export function AdminPanelTab({
                   type="text"
                   value={skTitle}
                   onChange={(e) => setSkTitle(e.target.value)}
-                  placeholder="e.g., Divide fractions with area models"
+                  placeholder="e.g., Blend s, a, t sounds to read words"
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
                 />
               </div>
@@ -826,7 +693,7 @@ export function AdminPanelTab({
                   type="text"
                   value={skVideoTitle}
                   onChange={(e) => setSkVideoTitle(e.target.value)}
-                  placeholder="Watch how to split thirds step by step!"
+                  placeholder="Watch how /s/, /a/, /t/ blend into sat!"
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
                 />
               </div>
@@ -855,7 +722,7 @@ export function AdminPanelTab({
                   type="text"
                   value={skStepNote}
                   onChange={(e) => setSkStepNote(e.target.value)}
-                  placeholder="Step 1: Keep the first fraction, flip the divisor..."
+                  placeholder="Step 1: Say each sound slowly, then blend cleanly..."
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
                 />
               </div>
@@ -949,12 +816,11 @@ export function AdminPanelTab({
           )}
         </div>
 
-        {/* Custom Questions + LRSW + Studio + Custom Skills summary */}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 pt-2 border-t border-[var(--border)]">
+        {/* Custom Questions + LRSW + Custom Skills summary */}
+        <div className="grid gap-3 sm:grid-cols-3 pt-2 border-t border-[var(--border)]">
           {[
             { title: 'Practice / Quiz Qs', kind: 'question', items: uploads.questions || [], getTitle: (x) => x.prompt },
             { title: 'L·R·S·W Lessons', kind: 'english', items: uploads.englishItems || [], getTitle: (x) => `${x.mode}: ${x.title}` },
-            { title: 'Sci / Comp / Art', kind: 'studio', items: uploads.studioItems || [], getTitle: (x) => `${x.subject}: ${x.title}` },
             { title: 'Video Skills', kind: 'skill', items: uploads.customSkills || [], getTitle: (x) => x.title }
           ].map((grp) => (
             <div key={grp.kind} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3 space-y-2">

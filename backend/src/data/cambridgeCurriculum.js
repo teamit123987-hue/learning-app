@@ -3,7 +3,6 @@ import { GRADES_LOWER } from './gradesLower.js';
 import { GRADES_MIDDLE } from './gradesMiddle.js';
 import { GRADES_UPPER } from './gradesUpper.js';
 import {
-  SCIENCE_MODULES,
   ENGLISH_MODULES,
   getGradeBandKey,
   getGamesForGrade,
@@ -11,7 +10,6 @@ import {
   ATLAS_STOPS,
   MASCOT_OUTFITS
 } from './scienceEnglishData.js';
-import { getComputingModuleForGrade, getArtModuleForGrade } from './computingArtData.js';
 import { generateDynamicQuestion } from './curriculumHelpers.js';
 
 export const ALL_GRADES = {
@@ -78,10 +76,7 @@ export function getGradeCurriculum(gradeInput) {
   return {
     ...data,
     shortLabel: data.shortLabel || formatGradeShort(grade),
-    science: SCIENCE_MODULES[bandKey],
     english: ENGLISH_MODULES[bandKey],
-    computing: getComputingModuleForGrade(grade),
-    art: getArtModuleForGrade(grade),
     games: getGamesForGrade(grade),
     checkpointQuiz: getCheckpointQuizForGrade(grade, data.topics),
     atlasStops: ATLAS_STOPS,

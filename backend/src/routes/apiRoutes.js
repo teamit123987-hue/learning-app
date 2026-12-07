@@ -61,7 +61,7 @@ router.get(
 
 router.get('/curriculum', (_req, res) => {
   res.json({
-    curriculumName: 'Cambridge Early Years, Primary & Lower Secondary (KG 1 – Grade 9)',
+    curriculumName: 'IPS English Learning Portal (KG 1 – Grade 9)',
     grades: getGradesOverview()
   });
 });
@@ -91,23 +91,23 @@ router.get(
       topics.push({
         id: `teacher-skills-g${cleanGrade}`,
         grade: cleanGrade,
-        subject: 'math',
+        subject: 'english',
         letter: '★',
-        title: 'Teacher Uploaded Video & Skill Lessons',
-        cambridgeStrand: 'Teacher Resources',
+        title: 'Teacher Uploaded English Video & Skill Lessons',
+        cambridgeStrand: 'Teacher English Resources',
         skills: uploads.customSkills.map((sk, idx) => ({
           id: sk.id,
           code: sk.skill_code,
           grade: sk.grade,
           topicId: sk.topic_id,
-          subject: sk.subject,
+          subject: sk.subject || 'english',
           title: sk.title,
           cambridgeCode: `IPS.${idx + 1}`,
           videoTitle: sk.video_title,
           videoUrl: sk.video_url,
           videoDurationSec: sk.video_duration_sec || 30,
           checkpointSec: sk.checkpoint_sec || 15,
-          scene: 'numberLine',
+          scene: 'englishCard',
           subtitleSteps: [
             { time: 0, text: `Teacher Lesson: ${sk.video_title}` },
             { time: 10, text: sk.example_json?.solutionSteps?.[0] || 'Follow the uploaded lesson steps carefully.' },
@@ -131,7 +131,7 @@ router.get(
       .filter((q) => q.include_in_quiz && Array.isArray(q.choices_json) && q.choices_json.length >= 2)
       .map((q) => ({
         id: `cq-${q.id}`,
-        strand: `Teacher Upload • ${String(q.subject || 'math').toUpperCase()}`,
+        strand: `Teacher Upload • ${String(q.subject || 'english').toUpperCase()}`,
         prompt: q.prompt,
         choices: q.choices_json,
         answer: q.answer,
@@ -139,42 +139,9 @@ router.get(
         explanation: q.explanation || `Answer: ${q.answer}`
       }));
 
-    // Merge custom Science / Computing / Art items into respective modules
-    const mergeStudio = (moduleObj, subj) => {
-      const extras = (uploads.studioItems || [])
-        .filter((item) => (item.subject || 'science') === subj)
-        .map((item) => ({
-          id: `custom-${subj}-${item.id}`,
-          strand: item.strand,
-          cambridgeCode: item.cambridge_code || 'IPS Upload',
-          icon: item.icon || '📘',
-          title: item.title,
-          summary: item.summary,
-          experimentTitle: item.experiment_title,
-          experimentControls: item.controls_json || [],
-          factHint: item.fact_hint || '',
-          arabicHint: item.fact_hint || '',
-          mediaUrl: item.media_url,
-          isCustom: true,
-          check: {
-            question: item.check_question,
-            choices: item.check_choices_json || [],
-            answer: item.check_answer,
-            explanation: item.check_explanation
-          }
-        }));
-      return {
-        ...moduleObj,
-        strands: [...(moduleObj?.strands || []), ...extras]
-      };
-    };
-
     res.json({
       ...base,
       topics,
-      science: mergeStudio(base.science, 'science'),
-      computing: mergeStudio(base.computing, 'computing'),
-      art: mergeStudio(base.art, 'art'),
       checkpointQuiz: [...extraQuizQuestions, ...(base.checkpointQuiz || [])].slice(0, 8),
       uploadedResources: uploads.resources,
       uploadedEnglishItems: uploads.englishItems,
