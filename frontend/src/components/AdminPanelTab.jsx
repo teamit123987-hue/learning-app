@@ -277,7 +277,7 @@ export function AdminPanelTab({
         <div className="bg-[#132645] px-5 sm:px-6 py-5 text-white flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="font-serif-display text-2xl sm:text-3xl font-bold">
-              IPS Admin Content Portal
+              IPS Admin Manager
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 mt-1">
               Upload lessons, worksheets, audio, videos and quizzes for KG 1 – Grade 9.
@@ -382,12 +382,12 @@ export function AdminPanelTab({
                   type="text"
                   value={resTitle}
                   onChange={(e) => setResTitle(e.target.value)}
-                  placeholder="e.g., Cambridge English Reading Worksheet 1"
+                  placeholder="e.g., English Reading Worksheet 1"
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
                 />
               </div>
               <div>
-                <label htmlFor="res-code" className="block text-xs font-bold mb-1">Cambridge Code (Optional)</label>
+                <label htmlFor="res-code" className="block text-xs font-bold mb-1">Unit / Skill Code (Optional)</label>
                 <input
                   id="res-code"
                   name="resCode"
@@ -578,7 +578,7 @@ export function AdminPanelTab({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1">Cambridge Objective Code</label>
+                <label className="block text-xs font-bold mb-1">Lesson Code (Optional)</label>
                 <input
                   type="text"
                   value={engCode}
@@ -672,7 +672,7 @@ export function AdminPanelTab({
                   onChange={(e) => setSkSubject(e.target.value)}
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm font-semibold"
                 >
-                  <option value="english">Cambridge English (0058 / 0861)</option>
+                  <option value="english">Primary &amp; Secondary English (G1–G9)</option>
                   <option value="early_years">Early Years English (KG 1 – KG 2)</option>
                 </select>
               </div>

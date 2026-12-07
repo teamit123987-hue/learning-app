@@ -237,91 +237,20 @@ export function VideoCoursesTab({
     .filter((t) => t.skills.length > 0);
 
   return (
-    <div className="space-y-6">
-      {/* IXL-inspired Header + Grade Circle Rail + Resource Count Pills */}
-      <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-5 sm:p-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#0d7377]">
-              <Film className="h-4 w-4" />
-              <span>{curriculum?.stage || `Cambridge Stage ${activeGrade}`}</span>
-            </div>
-            <h1 className="mt-1 font-serif-display text-2xl sm:text-3xl font-bold text-[#0d7377] dark:text-teal-300">
-              {tGrade(activeGrade)} • {t('tabVideos')}
-            </h1>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              {t('guideVideos')}
-            </p>
-          </div>
-
-          {/* Resource Pills matching IXL */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <SpringButton
-              onClick={() => onJumpTab('practice')}
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-2 text-xs font-bold hover:border-[#0d7377]"
-            >
-              <Target className="h-4 w-4 text-sky-600" />
-              <span>{allSkills.length} {isAr ? 'مهارة' : 'skills'}</span>
-            </SpringButton>
-            <span className="inline-flex items-center gap-2 rounded-full border-2 border-[#0d7377] bg-teal-50 dark:bg-teal-900/40 px-4 py-2 text-xs font-extrabold text-[#0d7377] dark:text-teal-200">
-              <Film className="h-4 w-4" />
-              <span>{allSkills.length} {isAr ? `دروس (${watchedCount} مشاهَد)` : `videos (${watchedCount} watched)`}</span>
-            </span>
-            <SpringButton
-              onClick={() => onJumpTab('games')}
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-2 text-xs font-bold hover:border-[#0d7377]"
-            >
-              <Gamepad2 className="h-4 w-4 text-rose-600" />
-              <span>{isAr ? '٣ ألعاب' : '3 games'}</span>
-            </SpringButton>
-          </div>
+    <div className="space-y-5">
+      {/* Ultra-Clean 1-Line Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl card-elevated px-5 py-4">
+        <div>
+          <h1 className="font-serif-display text-xl sm:text-2xl font-bold text-[#0d7377] dark:text-teal-300">
+            {tGrade(activeGrade)} • {t('tabVideos')}
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--muted)]">{t('guideVideos')}</p>
         </div>
-
-        {/* IXL-style Color-Coded Circular Grade Switcher + Search Filter */}
-        <div className="mt-5 flex flex-col gap-3 border-t border-[var(--border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-2 px-1">
-            <span className="text-xs font-extrabold uppercase tracking-wide text-[var(--muted)] mr-1 shrink-0">
-              {isAr ? 'الصفوف:' : 'Grades:'}
-            </span>
-            {(gradesOverview || []).map((g, idx) => {
-              const isActive = g.grade === activeGrade;
-              const bg = GRADE_BADGE_COLORS[idx % GRADE_BADGE_COLORS.length];
-              const badgeText = g.grade < 1 ? (tShortGrade(g.grade) || g.shortLabel || gradeShort(g.grade)) : String(g.grade);
-              return (
-                <SpringButton
-                  key={g.grade}
-                  onClick={() => onSelectGrade(g.grade)}
-                  title={`${tGrade(g.grade)}`}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold transition ${
-                    isActive
-                      ? 'scale-110 text-white shadow-md'
-                      : 'text-white/95 opacity-80 hover:opacity-100'
-                  }`}
-                >
-                  <span
-                    className={`flex h-9 w-9 items-center justify-center rounded-full ${
-                      isActive ? 'ring-2 ring-offset-2 ring-[#132645] dark:ring-amber-400' : ''
-                    }`}
-                    style={{ backgroundColor: bg }}
-                  >
-                    {badgeText}
-                  </span>
-                </SpringButton>
-              );
-            })}
-          </div>
-
-          <input
-            id="video-topic-filter"
-            name="videoTopicFilter"
-            type="search"
-            value={filterQuery}
-            onChange={(e) => setFilterQuery(e.target.value)}
-            placeholder={isAr ? 'ابحث في المواضيع أو الدروس...' : 'Filter Grade topics or videos...'}
-            className="w-full sm:w-64 rounded-full border border-[var(--border)] bg-[var(--surface-soft)] px-4 py-2 text-xs font-semibold outline-none focus:border-[#0d7377]"
-          />
-        </div>
-      </SpringCard>
+        <span className="inline-flex items-center gap-2 rounded-full bg-teal-50 dark:bg-teal-900/40 border border-[#0d7377]/30 px-4 py-1.5 text-xs font-extrabold text-[#0d7377] dark:text-teal-200">
+          <Film className="h-4 w-4" />
+          <span>{allSkills.length} {isAr ? `دروس (${watchedCount} مشاهَد)` : `lessons (${watchedCount} watched)`}</span>
+        </span>
+      </div>
 
       {/* Topic Columns matching IXL Video Library Layout */}
       <SpringTrailList
@@ -484,7 +413,7 @@ export function VideoCoursesTab({
               <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#132645] via-[#1b365d] to-[#0d7377] p-5 text-white min-h-[250px] flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs">
                   <span className="rounded-full bg-white/15 px-3 py-1 font-bold">
-                    🎓 Teacher Guide • Cambridge {activeVideo.cambridgeCode}
+                    🎓 Lesson Guide • {activeVideo.cambridgeCode}
                   </span>
                   <span className="rounded-full bg-amber-400/20 border border-amber-300/30 px-3 py-1 font-bold text-amber-200">
                     {speed}× Speed

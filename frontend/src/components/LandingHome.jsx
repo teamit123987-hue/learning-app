@@ -132,9 +132,6 @@ export function LandingHome({
               <span className="rounded-xl bg-[#132645]/85 px-3 py-1.5 text-xs font-extrabold text-white backdrop-blur-md border border-white/15">
                 {t('campusSchoolLabel')}
               </span>
-              <span className="rounded-xl bg-[#1a5e56]/95 px-3 py-1.5 text-xs font-extrabold text-white backdrop-blur-md shadow-sm">
-                {t('campusCefrPill')}
-              </span>
             </div>
           </div>
         </div>

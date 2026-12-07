@@ -25,17 +25,17 @@ export function gradeShort(grade) {
 }
 
 export const FALLBACK_GRADES_OVERVIEW = [
-  { grade: -1, code: 'KG1', shortLabel: 'KG1', label: 'KG 1', band: 'Little Explorers', cefr: 'Pre-A1 Starters', emoji: '🌱', color: '#b8862b' },
-  { grade: 0, code: 'KG2', shortLabel: 'KG2', label: 'KG 2', band: 'Little Explorers', cefr: 'Pre-A1 Foundation', emoji: '☀️', color: '#b8862b' },
-  { grade: 1, code: 'G1', shortLabel: 'G1', label: 'Grade 1', band: 'Little Explorers', cefr: 'Pre-A1 Movers', emoji: '🐪', color: '#b8862b' },
-  { grade: 2, code: 'G2', shortLabel: 'G2', label: 'Grade 2', band: 'Little Explorers', cefr: 'Pre-A1 Flyers', emoji: '🌴', color: '#b8862b' },
-  { grade: 3, code: 'G3', shortLabel: 'G3', label: 'Grade 3', band: 'Junior Adventurers', cefr: 'A1 Waystage', emoji: '🏮', color: '#1a5e56' },
-  { grade: 4, code: 'G4', shortLabel: 'G4', label: 'Grade 4', band: 'Junior Adventurers', cefr: 'A1 Elementary', emoji: '⛵', color: '#1a5e56' },
-  { grade: 5, code: 'G5', shortLabel: 'G5', label: 'Grade 5', band: 'Junior Adventurers', cefr: 'A2 Flyers', emoji: '🏰', color: '#1a5e56' },
-  { grade: 6, code: 'G6', shortLabel: 'G6', label: 'Grade 6', band: 'Junior Adventurers', cefr: 'A2+ Bridge', emoji: '🧭', color: '#1a5e56' },
-  { grade: 7, code: 'G7', shortLabel: 'G7', label: 'Grade 7', band: 'Young Scholars', cefr: 'A2+ Pre-Int', emoji: '📖', color: '#132645' },
-  { grade: 8, code: 'G8', shortLabel: 'G8', label: 'Grade 8', band: 'Young Scholars', cefr: 'B1 Lower', emoji: '⚖️', color: '#132645' },
-  { grade: 9, code: 'G9', shortLabel: 'G9', label: 'Grade 9', band: 'Young Scholars', cefr: 'B1 Intermediate', emoji: '🎓', color: '#132645' }
+  { grade: -1, code: 'KG1', shortLabel: 'KG1', label: 'KG 1', band: 'Little Explorers', cefr: 'Starters', emoji: '🌱', color: '#b8862b' },
+  { grade: 0, code: 'KG2', shortLabel: 'KG2', label: 'KG 2', band: 'Little Explorers', cefr: 'Foundation', emoji: '☀️', color: '#b8862b' },
+  { grade: 1, code: 'G1', shortLabel: 'G1', label: 'Grade 1', band: 'Little Explorers', cefr: 'Level 1', emoji: '🐪', color: '#b8862b' },
+  { grade: 2, code: 'G2', shortLabel: 'G2', label: 'Grade 2', band: 'Little Explorers', cefr: 'Level 2', emoji: '🌴', color: '#b8862b' },
+  { grade: 3, code: 'G3', shortLabel: 'G3', label: 'Grade 3', band: 'Junior Adventurers', cefr: 'Level 3', emoji: '🏮', color: '#1a5e56' },
+  { grade: 4, code: 'G4', shortLabel: 'G4', label: 'Grade 4', band: 'Junior Adventurers', cefr: 'Level 4', emoji: '⛵', color: '#1a5e56' },
+  { grade: 5, code: 'G5', shortLabel: 'G5', label: 'Grade 5', band: 'Junior Adventurers', cefr: 'Level 5', emoji: '🏰', color: '#1a5e56' },
+  { grade: 6, code: 'G6', shortLabel: 'G6', label: 'Grade 6', band: 'Junior Adventurers', cefr: 'Level 6', emoji: '🧭', color: '#1a5e56' },
+  { grade: 7, code: 'G7', shortLabel: 'G7', label: 'Grade 7', band: 'Young Scholars', cefr: 'Level 7', emoji: '📖', color: '#132645' },
+  { grade: 8, code: 'G8', shortLabel: 'G8', label: 'Grade 8', band: 'Young Scholars', cefr: 'Level 8', emoji: '⚖️', color: '#132645' },
+  { grade: 9, code: 'G9', shortLabel: 'G9', label: 'Grade 9', band: 'Young Scholars', cefr: 'Level 9', emoji: '🎓', color: '#132645' }
 ];
 
 async function request(path, options = {}) {

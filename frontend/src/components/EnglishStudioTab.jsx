@@ -32,6 +32,7 @@ export function EnglishStudioTab({
   const uploadedEnglishItems = curriculum?.uploadedEnglishItems || [];
 
   const [subTab, setSubTab] = useState(initialSubTab);
+  const [lessonIdx, setLessonIdx] = useState(0);
   const [burstKey, setBurstKey] = useState(0);
 
   // Listening state
@@ -48,8 +49,35 @@ export function EnglishStudioTab({
   const [speakingCompleted, setSpeakingCompleted] = useState(false);
   const recognitionRef = useRef(null);
 
+  // Build 10-lesson lists cleanly per sub-tab
+  const listeningList = eng?.listeningItems?.length
+    ? eng.listeningItems
+    : [{ title: 'Lesson 1', prompt: eng?.listeningPrompt, q: eng?.listeningQuestion, choices: eng?.listeningChoices || [], answer: eng?.listeningAnswer }];
+  const readingList = eng?.readingItems?.length
+    ? eng.readingItems
+    : [{ title: eng?.passageTitle, sentences: eng?.sentences || [], q: eng?.readingQuestion, choices: eng?.readingChoices || [], answer: eng?.readingAnswer, vocab: eng?.vocab || [] }];
+  const speakingList = eng?.speakingItems?.length
+    ? eng.speakingItems
+    : [{ target: eng?.speakingTarget, prompt: eng?.speakingPrompt, arabic: eng?.speakingArabic }];
+  const writingList = eng?.writingItems?.length
+    ? eng.writingItems
+    : [{ ...(eng?.spellingWord || { word: 'CAT', clue: 'Cute pet', arabic: 'قطة', emoji: '🐱' }), writingPrompt: eng?.writingPrompt, writingKeywords: eng?.writingKeywords || [] }];
+
+  const activeListen = listeningList[lessonIdx % listeningList.length] || listeningList[0];
+  const activeRead = readingList[lessonIdx % readingList.length] || readingList[0];
+  const activeSpeak = speakingList[lessonIdx % speakingList.length] || speakingList[0];
+  const activeWrite = writingList[lessonIdx % writingList.length] || writingList[0];
+  const activeCount =
+    subTab === 'listening'
+      ? listeningList.length
+      : subTab === 'reading'
+      ? readingList.length
+      : subTab === 'speaking'
+      ? speakingList.length
+      : writingList.length;
+
   // Writing / Spelling state
-  const targetWord = eng?.spellingWord?.word || 'FORT';
+  const targetWord = activeWrite?.word || 'CAT';
   const [placedLetters, setPlacedLetters] = useState([]);
   const [spellingSolved, setSpellingSolved] = useState(false);
   const [essay, setEssay] = useState('');
@@ -62,7 +90,13 @@ export function EnglishStudioTab({
 
   useEffect(() => {
     setSubTab(initialSubTab);
+    setLessonIdx(0);
   }, [initialSubTab]);
+
+  useEffect(() => {
+    setLessonIdx(0);
+    setCustomAnswers({});
+  }, [activeGrade]);
 
   useEffect(() => {
     setListenPicked('');
@@ -75,7 +109,6 @@ export function EnglishStudioTab({
     setSpellingSolved(false);
     setEssay('');
     setWritingSaved(false);
-    setCustomAnswers({});
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
@@ -84,22 +117,17 @@ export function EnglishStudioTab({
       }
       setIsRecording(false);
     }
-  }, [activeGrade]);
+  }, [activeGrade, lessonIdx, subTab]);
 
   if (!eng) return null;
 
-  const handleSelectMode = (mode) => {
-    setSubTab(mode);
-    if (onSubTabChange) onSubTabChange(mode);
-  };
-
   const handleListeningAnswer = async (choice) => {
     setListenPicked(choice);
-    if (choice === eng.listeningAnswer) {
+    if (choice === activeListen.answer) {
       playChime('star', audioEnabled);
       setBurstKey((k) => k + 1);
       try {
-        const res = await api.awardStar({ stars: 2, activityKey: `eng-listen-g${activeGrade}` });
+        const res = await api.awardStar({ stars: 2, activityKey: `eng-listen-g${activeGrade}-${lessonIdx}` });
         if (res?.state) onAwardSaved(res.state);
       } catch {
         // Offline safe
@@ -111,11 +139,11 @@ export function EnglishStudioTab({
 
   const handleReadingAnswer = async (choice) => {
     setReadPicked(choice);
-    if (choice === eng.readingAnswer) {
+    if (choice === activeRead.answer) {
       playChime('star', audioEnabled);
       setBurstKey((k) => k + 1);
       try {
-        const res = await api.awardStar({ stars: 2, activityKey: `eng-read-g${activeGrade}` });
+        const res = await api.awardStar({ stars: 2, activityKey: `eng-read-g${activeGrade}-${lessonIdx}` });
         if (res?.state) onAwardSaved(res.state);
       } catch {
         // Offline safe
@@ -139,7 +167,7 @@ export function EnglishStudioTab({
     return Math.min(100, Math.round((hits / targetWords.length) * 100));
   };
 
-  const speakTargetPhrase = eng.speakingTarget || eng.sentences?.[0] || 'I enjoy learning with Cambridge.';
+  const speakTargetPhrase = activeSpeak?.target || 'Hello red sun.';
   const speechScore = computeMatchPercent(speakTargetPhrase, spokenTranscript);
 
   const handleStartSpeechMic = () => {
@@ -228,12 +256,16 @@ export function EnglishStudioTab({
   const wordCount = essay.trim() ? essay.trim().split(/\s+/).length : 0;
 
   const handleCheckWriting = async () => {
-    if (wordCount < 4) return;
+    if (wordCount < (activeGrade <= 0 ? 1 : 4)) return;
     playChime('star', audioEnabled);
     setWritingSaved(true);
     setBurstKey((k) => k + 1);
-    const res = await api.awardStar({ stars: 2, activityKey: `eng-write-g${activeGrade}` });
-    onAwardSaved(res.state);
+    try {
+      const res = await api.awardStar({ stars: 2, activityKey: `eng-write-g${activeGrade}-${lessonIdx}` });
+      if (res?.state) onAwardSaved(res.state);
+    } catch {
+      // Offline safe
+    }
   };
 
   const modeResources = uploadedResources.filter(
@@ -245,32 +277,29 @@ export function EnglishStudioTab({
     <div className="space-y-5">
       <SpringCelebrationBurst triggerKey={burstKey} />
 
-      {/* Explicit 4 Core Skills L·R·S·W Bar */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          { id: 'listening', icon: Headphones, title: t('tabListening'), desc: t('listeningSub'), bg: 'bg-[#0d7377]' },
-          { id: 'reading', icon: BookOpen, title: t('tabReading'), desc: t('readingSub'), bg: 'bg-[#132645]' },
-          { id: 'speaking', icon: Mic, title: t('tabSpeaking'), desc: t('speakingSub'), bg: 'bg-[#b8862b]' },
-          { id: 'writing', icon: Pencil, title: t('tabWriting'), desc: t('writingSub'), bg: 'bg-[#8f1d21]' }
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = subTab === item.id;
-          return (
-            <SpringCard
-              key={item.id}
-              onClick={() => handleSelectMode(item.id)}
-              className={`cursor-pointer rounded-2xl p-3.5 sm:p-4 flex items-center gap-3 transition ${
-                active ? `${item.bg} text-white shadow-lg` : 'card-elevated hover:border-[#0d7377]'
+      {/* Clean Lesson Number Bar (1..10) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl card-elevated px-4 py-3">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-[#0d7377]">
+            {isAr ? `الدرس ${lessonIdx + 1} من ${activeCount}` : `Lesson ${lessonIdx + 1} of ${activeCount}`}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {Array.from({ length: activeCount }, (_, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => setLessonIdx(idx)}
+              className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-extrabold transition ${
+                lessonIdx === idx
+                  ? 'bg-[#132645] text-white shadow-sm'
+                  : 'border border-[var(--border)] bg-[var(--surface-soft)] hover:border-[#0d7377]'
               }`}
             >
-              <Icon className="h-5 w-5 shrink-0" />
-              <div className="min-w-0">
-                <p className="text-sm font-extrabold truncate">{item.title}</p>
-                <p className={`text-[11px] truncate ${active ? 'text-white/85' : 'text-[var(--muted)]'}`}>{item.desc}</p>
-              </div>
-            </SpringCard>
-          );
-        })}
+              {idx + 1}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Sub-Tab 1: Listening */}
@@ -279,7 +308,7 @@ export function EnglishStudioTab({
           <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-5 sm:p-6 text-center space-y-4">
             <div className="flex flex-wrap justify-between items-center gap-2">
               <span className="rounded-full bg-teal-50 dark:bg-teal-900/40 px-3 py-1 text-xs font-extrabold text-[#0d7377] dark:text-teal-200">
-                🎧 {eng.stage}
+                🎧 {activeListen.title || eng.stage}
               </span>
               <button
                 type="button"
@@ -293,13 +322,13 @@ export function EnglishStudioTab({
             <h3 className="font-serif-display text-xl font-bold">{t('listenUnderstand')}</h3>
             <div className="flex flex-wrap justify-center gap-2.5">
               <SpringButton
-                onClick={() => speakText(eng.listeningPrompt, { rate: 1.0, enabled: audioEnabled })}
+                onClick={() => speakText(activeListen.prompt, { rate: activeGrade <= 0 ? 0.85 : 1.0, enabled: audioEnabled })}
                 className="rounded-xl bg-[#0d7377] px-5 py-2.5 text-sm font-extrabold text-white flex items-center gap-2"
               >
                 <Volume2 className="h-4 w-4" /> {t('playAudio')}
               </SpringButton>
               <SpringButton
-                onClick={() => speakText(eng.listeningPrompt, { rate: 0.72, enabled: audioEnabled })}
+                onClick={() => speakText(activeListen.prompt, { rate: 0.72, enabled: audioEnabled })}
                 className="rounded-xl bg-amber-100 dark:bg-amber-900/40 px-4 py-2.5 text-sm font-extrabold text-amber-800 dark:text-amber-200"
               >
                 🐢 {t('slowAudio')}
@@ -307,18 +336,18 @@ export function EnglishStudioTab({
             </div>
             {showScript && (
               <p dir="ltr" className="rounded-2xl bg-[var(--surface-soft)] border border-[var(--border)] p-3.5 text-xs font-semibold italic">
-                “{eng.listeningPrompt}”
+                “{activeListen.prompt}”
               </p>
             )}
           </SpringCard>
 
           <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-5 sm:p-6 space-y-4">
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#0d7377]">{t('listeningCheck')}</p>
-            <h4 dir="ltr" className="font-serif-display text-lg sm:text-xl font-bold text-left">{eng.listeningQuestion}</h4>
+            <h4 dir="ltr" className="font-serif-display text-lg sm:text-xl font-bold text-left">{activeListen.q}</h4>
             <div className="space-y-2.5" dir="ltr">
-              {eng.listeningChoices.map((c, idx) => {
+              {(activeListen.choices || []).map((c, idx) => {
                 const picked = listenPicked === c;
-                const right = c === eng.listeningAnswer;
+                const right = c === activeListen.answer;
                 return (
                   <SpringButton
                     key={c}
@@ -339,6 +368,14 @@ export function EnglishStudioTab({
                 );
               })}
             </div>
+            {lessonIdx + 1 < listeningList.length && (
+              <SpringButton
+                onClick={() => setLessonIdx((i) => i + 1)}
+                className="rounded-xl bg-[#132645] px-4 py-2 text-xs font-extrabold text-white"
+              >
+                {isAr ? 'الدرس التالي ←' : 'Next Lesson →'}
+              </SpringButton>
+            )}
           </SpringCard>
         </div>
       )}
@@ -349,18 +386,18 @@ export function EnglishStudioTab({
           <SpringCard hoverLift={false} className="lg:col-span-7 rounded-3xl card-elevated p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0d7377]">{eng.stage}</p>
-                <h3 className="font-serif-display text-xl sm:text-2xl font-bold">{eng.passageTitle}</h3>
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0d7377]">{tGrade(activeGrade)}</p>
+                <h3 className="font-serif-display text-xl sm:text-2xl font-bold">{activeRead.title}</h3>
               </div>
               <div className="flex gap-2">
                 <SpringButton
-                  onClick={() => speakText(eng.sentences.join(' '), { rate: 1.0, enabled: audioEnabled })}
+                  onClick={() => speakText((activeRead.sentences || []).join(' '), { rate: activeGrade <= 0 ? 0.85 : 1.0, enabled: audioEnabled })}
                   className="rounded-xl bg-[#132645] px-4 py-2 text-xs font-bold text-white flex items-center gap-1.5"
                 >
                   <Volume2 className="h-3.5 w-3.5" /> {t('readAloud')}
                 </SpringButton>
                 <SpringButton
-                  onClick={() => speakText(eng.sentences.join(' '), { rate: 0.72, enabled: audioEnabled })}
+                  onClick={() => speakText((activeRead.sentences || []).join(' '), { rate: 0.72, enabled: audioEnabled })}
                   className="rounded-xl bg-amber-100 dark:bg-amber-900/40 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-200"
                 >
                   🐢 {t('slowAudio')}
@@ -369,7 +406,7 @@ export function EnglishStudioTab({
             </div>
 
             <div className="space-y-3" dir="ltr">
-              {eng.sentences.map((s, i) => (
+              {(activeRead.sentences || []).map((s, i) => (
                 <div
                   key={i}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 sm:p-4"
@@ -388,16 +425,16 @@ export function EnglishStudioTab({
             </div>
 
             {/* Reading Comprehension Check */}
-            {eng.readingQuestion && (
+            {activeRead.q && (
               <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-4 space-y-2.5">
                 <p className="text-xs font-extrabold uppercase tracking-wider text-[#132645] dark:text-amber-300">
                   📖 {t('readingCheck')}
                 </p>
-                <p dir="ltr" className="text-sm font-bold text-left">{eng.readingQuestion}</p>
+                <p dir="ltr" className="text-sm font-bold text-left">{activeRead.q}</p>
                 <div className="grid gap-2" dir="ltr">
-                  {(eng.readingChoices || []).map((c) => {
+                  {(activeRead.choices || []).map((c) => {
                     const picked = readPicked === c;
-                    const right = c === eng.readingAnswer;
+                    const right = c === activeRead.answer;
                     return (
                       <SpringButton
                         key={c}
@@ -422,7 +459,7 @@ export function EnglishStudioTab({
           <SpringCard hoverLift={false} className="lg:col-span-5 rounded-3xl card-elevated p-5 sm:p-6 space-y-3">
             <h4 className="font-serif-display text-lg font-bold">{t('keyVocab')}</h4>
             <div className="space-y-2.5">
-              {eng.vocab.map((v) => (
+              {(activeRead.vocab || []).map((v) => (
                 <div
                   key={v.word}
                   className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 space-y-1"
@@ -446,6 +483,14 @@ export function EnglishStudioTab({
                 </div>
               ))}
             </div>
+            {lessonIdx + 1 < readingList.length && (
+              <SpringButton
+                onClick={() => setLessonIdx((i) => i + 1)}
+                className="w-full rounded-xl bg-[#132645] px-4 py-2.5 text-xs font-extrabold text-white"
+              >
+                {isAr ? 'القصة التالية ←' : 'Next Story →'}
+              </SpringButton>
+            )}
           </SpringCard>
         </div>
       )}
@@ -456,7 +501,7 @@ export function EnglishStudioTab({
           <SpringCard hoverLift={false} className="lg:col-span-7 rounded-3xl card-elevated p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="rounded-full bg-amber-50 dark:bg-amber-900/40 px-3 py-1 text-xs font-extrabold text-[#b8862b] dark:text-amber-300">
-                🎤 {t('tabSpeaking')} • {tGrade(activeGrade)}
+                🎤 {t('tabSpeaking')} • {lessonIdx + 1}/{speakingList.length}
               </span>
               <SpringButton
                 onClick={() => speakText(speakTargetPhrase, { rate: activeGrade <= 0 ? 0.8 : 0.9, enabled: audioEnabled })}
@@ -469,10 +514,10 @@ export function EnglishStudioTab({
             <div className="rounded-2xl border-2 border-[#b8862b]/40 bg-amber-50/50 dark:bg-amber-950/20 p-5 space-y-2">
               <p className="text-xs font-bold uppercase tracking-wider text-[var(--muted)]">{t('readAloud')}:</p>
               <p dir="ltr" className="font-serif-display text-lg sm:text-xl font-bold leading-relaxed text-left">“{speakTargetPhrase}”</p>
-              <p dir="ltr" className="text-xs text-[var(--muted)] text-left">{eng.speakingPrompt}</p>
-              {arabicHints && eng.speakingArabic && (
+              <p dir="ltr" className="text-xs text-[var(--muted)] text-left">{activeSpeak.prompt}</p>
+              {arabicHints && activeSpeak.arabic && (
                 <p dir="rtl" className="text-xs font-bold text-[#0d7377] dark:text-teal-300">
-                  {eng.speakingArabic}
+                  {activeSpeak.arabic}
                 </p>
               )}
             </div>
@@ -538,12 +583,12 @@ export function EnglishStudioTab({
           <SpringCard hoverLift={false} className="lg:col-span-6 rounded-3xl card-elevated p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-2xl">{eng.spellingWord.emoji}</span>
+                <span className="text-2xl">{activeWrite.emoji || '🐱'}</span>
                 <div>
                   <p className="text-xs font-extrabold uppercase text-[#b8862b]">{t('wordBuilderTiles')}</p>
-                  <p className="text-sm font-bold">{eng.spellingWord.clue}</p>
-                  {arabicHints && (
-                    <p dir="rtl" className="text-xs font-bold text-[#0d7377]">{eng.spellingWord.arabic}</p>
+                  <p className="text-sm font-bold">{activeWrite.clue}</p>
+                  {arabicHints && activeWrite.arabic && (
+                    <p dir="rtl" className="text-xs font-bold text-[#0d7377]">{activeWrite.arabic}</p>
                   )}
                 </div>
               </div>
@@ -601,9 +646,9 @@ export function EnglishStudioTab({
 
           <SpringCard hoverLift={false} className="lg:col-span-6 rounded-3xl card-elevated p-5 sm:p-6 space-y-4">
             <h3 className="font-serif-display text-lg sm:text-xl font-bold">{t('guidedWritingStudio')}</h3>
-            <p className="text-xs font-semibold text-[var(--muted)]">{eng.writingPrompt}</p>
+            <p className="text-xs font-semibold text-[var(--muted)]">{activeWrite.writingPrompt}</p>
             <div className="flex flex-wrap gap-2">
-              {eng.writingKeywords.map((kw) => {
+              {(activeWrite.writingKeywords || []).map((kw) => {
                 const used = essay.toLowerCase().includes(kw.toLowerCase());
                 return (
                   <button
@@ -635,7 +680,7 @@ export function EnglishStudioTab({
               placeholder={
                 activeGrade <= 0
                   ? 'Tap any word button above (like cat or sun) or type 1 short word...'
-                  : 'Write your clear Cambridge English sentence or paragraph here...'
+                  : 'Write your clear English sentence or paragraph here...'
               }
               className="w-full rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 text-sm outline-none focus:border-[#0d7377]"
             />

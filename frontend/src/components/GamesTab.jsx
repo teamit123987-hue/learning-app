@@ -51,8 +51,9 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
   const [mode, setMode] = useState('bubbles'); // 'bubbles' | 'dhow' | 'sprint'
   const [burstKey, setBurstKey] = useState(0);
 
-  // 1. Bubbles State
-  const pairs = curriculum?.games?.bubblePairs || [];
+  const gameMeta = curriculum?.games || {};
+  const easyNoTimer = Boolean(gameMeta.easyNoTimer);
+  const pairs = gameMeta.bubblePairs || [];
   const [selectedLeft, setSelectedLeft] = useState(null);
   const [selectedRight, setSelectedRight] = useState(null);
   const [matchedIds, setMatchedIds] = useState([]);
@@ -146,7 +147,7 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
       playChime('star', audioEnabled);
       setSailed(true);
       setBurstKey((k) => k + 1);
-      setDhowMessage('⚓ Full sail ahead! Perfect Cambridge order! +2 ⭐');
+      setDhowMessage(isAr ? '⚓ أحسنت! الترتيب صحيح! +2 ⭐' : '⚓ Great job! Perfect order! +2 ⭐');
       try {
         const res = await api.submitGame({ gameId: 'dhow-builder', grade: activeGrade, score: 100, starsEarned: 2 });
         if (res?.state) onGameSaved(res.state);
@@ -155,52 +156,21 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
       }
     } else {
       playChime('error', audioEnabled);
-      setDhowMessage('Not quite in order yet — click Reset crates and try again!');
+      setDhowMessage(isAr ? 'حاول مرة أخرى! أعد الترتيب واضغط تم!' : 'Not quite in order yet — click Reset and try again!');
     }
   };
 
-  // 3. English Speed Sprint State (Age-calibrated pure English)
+  // 3. Unique Per-Class English Game Sprint / Calm Pop State
   const [sprintRunning, setSprintRunning] = useState(false);
   const [sprintScore, setSprintScore] = useState(0);
   const [sprintTime, setSprintTime] = useState(30);
+  const [sprintAsked, setSprintAsked] = useState(0);
   const [sprintQ, setSprintQ] = useState(null);
 
   const generateSprintQ = () => {
-    const kgPool = [
-      { prompt: '🐱 "cat" starts with?', answer: 'c', options: ['c', 'a', 'b', 's'] },
-      { prompt: '☀️ "sun" starts with?', answer: 's', options: ['s', 't', 'p', 'm'] },
-      { prompt: '🍎 "apple" starts with?', answer: 'a', options: ['a', 'c', 'd', 'n'] },
-      { prompt: '🐶 "dog" starts with?', answer: 'd', options: ['d', 'b', 's', 'r'] },
-      { prompt: 'Rhymes with "cat"?', answer: 'hat', options: ['hat', 'sun', 'dog', 'pen'] },
-      { prompt: 'Rhymes with "sun"?', answer: 'run', options: ['run', 'cat', 'bag', 'box'] },
-      { prompt: 'Which word is a colour?', answer: 'red', options: ['red', 'ball', 'cup', 'ant'] },
-      { prompt: 'Tap the word "mum"?', answer: 'mum', options: ['mum', 'sun', 'hat', 'cup'] }
-    ];
-    const lowerPool = [
-      { prompt: 'One cat, two ...', answer: 'cats', options: ['cats', 'cat', 'cating', 'cates'] },
-      { prompt: 'Opposite of "hot"?', answer: 'cold', options: ['cold', 'warm', 'red', 'big'] },
-      { prompt: 'Opposite of "big"?', answer: 'small', options: ['small', 'tall', 'loud', 'fast'] },
-      { prompt: 'Which is a vowel?', answer: 'e', options: ['e', 'b', 't', 'k'] },
-      { prompt: 'Capital letter for "ali"?', answer: 'Ali', options: ['Ali', 'ali', 'aLi', 'ALI'] },
-      { prompt: 'Rhymes with "tree"?', answer: 'bee', options: ['bee', 'car', 'sun', 'dog'] }
-    ];
-    const middlePool = [
-      { prompt: 'Past tense of "go"?', answer: 'went', options: ['went', 'goed', 'going', 'goes'] },
-      { prompt: 'Past tense of "run"?', answer: 'ran', options: ['ran', 'runned', 'runs', 'running'] },
-      { prompt: 'Synonym for "happy"?', answer: 'glad', options: ['glad', 'sad', 'late', 'dark'] },
-      { prompt: 'Which word is a verb?', answer: 'jump', options: ['jump', 'table', 'blue', 'quickly'] },
-      { prompt: 'Which word is an adjective?', answer: 'bright', options: ['bright', 'walk', 'city', 'under'] },
-      { prompt: 'Contraction for "cannot"?', answer: "can't", options: ["can't", 'cann', 'canty', 'notcan'] }
-    ];
-    const upperPool = [
-      { prompt: 'Connective for contrast?', answer: 'although', options: ['although', 'therefore', 'firstly', 'moreover'] },
-      { prompt: 'Uses "like" or "as"?', answer: 'simile', options: ['simile', 'metaphor', 'noun', 'prefix'] },
-      { prompt: 'Passive: "was written"?', answer: 'passive', options: ['passive', 'imperative', 'active', 'direct'] },
-      { prompt: 'Synonym for "vivid"?', answer: 'lively', options: ['lively', 'dull', 'quiet', 'plain'] },
-      { prompt: 'Cannot stand alone?', answer: 'subordinate clause', options: ['subordinate clause', 'main clause', 'compound verb', 'noun phrase'] },
-      { prompt: 'Persuasive question?', answer: 'rhetorical', options: ['rhetorical', 'literal', 'phonetic', 'alphabetical'] }
-    ];
-    const pool = activeGrade <= 0 ? kgPool : activeGrade <= 2 ? lowerPool : activeGrade <= 5 ? middlePool : upperPool;
+    const customPool = gameMeta.sprintPool;
+    const fallbackPool = [{ prompt: '☀️ "sun" starts with?', answer: 'S', options: ['S', 'A', 'B', 'M'] }];
+    const pool = Array.isArray(customPool) && customPool.length > 0 ? customPool : fallbackPool;
     const item = pool[Math.floor(Math.random() * pool.length)];
     return {
       prompt: item.prompt,
@@ -210,34 +180,53 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
   };
 
   useEffect(() => {
-    if (!sprintRunning) return;
+    if (!sprintRunning || easyNoTimer) return;
     if (sprintTime <= 0) {
       setSprintRunning(false);
       api
         .submitGame({ gameId: 'fluency-sprint', grade: activeGrade, score: sprintScore, starsEarned: sprintScore >= 30 ? 3 : 1 })
-        .then((res) => onGameSaved(res.state));
+        .then((res) => onGameSaved(res.state))
+        .catch(() => {});
       return;
     }
     const t = setTimeout(() => setSprintTime((s) => s - 1), 1000);
     return () => clearTimeout(t);
-  }, [sprintRunning, sprintTime]);
+  }, [sprintRunning, sprintTime, easyNoTimer]);
 
   const startSprint = () => {
     unlockAudio();
     playChime('step', audioEnabled);
     setSprintScore(0);
+    setSprintAsked(0);
     setSprintTime(30);
     setSprintQ(generateSprintQ());
     setSprintRunning(true);
   };
 
-  const answerSprint = (opt) => {
+  const answerSprint = async (opt) => {
     if (!sprintRunning || !sprintQ) return;
+    let nextScore = sprintScore;
     if (opt === sprintQ.answer) {
       playChime('success', audioEnabled);
-      setSprintScore((s) => s + 10);
+      nextScore = sprintScore + 10;
+      setSprintScore(nextScore);
     } else {
       playChime('error', audioEnabled);
+    }
+    const nextAsked = sprintAsked + 1;
+    setSprintAsked(nextAsked);
+
+    if (easyNoTimer && nextAsked >= 5) {
+      setSprintRunning(false);
+      playChime('star', audioEnabled);
+      setBurstKey((k) => k + 1);
+      try {
+        const res = await api.submitGame({ gameId: 'kg1-calm-pop', grade: -1, score: nextScore, starsEarned: 2 });
+        if (res?.state) onGameSaved(res.state);
+      } catch {
+        // Offline safe
+      }
+      return;
     }
     setSprintQ(generateSprintQ());
   };
@@ -252,25 +241,25 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
           {
             id: 'bubbles',
             icon: '🔵',
-            badge: isAr ? 'جميع الصفوف' : 'ALL GRADES',
-            title: isAr ? 'فقاعات المطابقة العائمة' : 'Floating Match Bubbles',
-            desc: isAr ? 'طابق الأزواج الصحيحة' : 'Pop matching pairs',
+            badge: gameMeta.badge || tGrade(activeGrade),
+            title: isAr ? 'فقاعات المطابقة العائمة' : (gameMeta.mode1Title || 'Floating Word Match'),
+            desc: isAr ? 'طابق الأزواج الصحيحة' : (gameMeta.mode1Desc || 'Pop matching pairs'),
             activeBg: 'bg-[#0d7377]'
           },
           {
             id: 'dhow',
-            icon: '⛵',
-            badge: isAr ? 'الترتيب' : 'ORDERING',
-            title: isAr ? 'بناء القارب المرتب' : 'Dhow Order Builder',
-            desc: isAr ? 'رتّب الصناديق للإبحار!' : 'Order crates to sail!',
+            icon: easyNoTimer ? '🚂' : '⛵',
+            badge: isAr ? 'الترتيب' : (easyNoTimer ? 'EASY ORDER' : 'ORDERING'),
+            title: isAr ? 'ترتيب الكلمات والجمل' : (gameMeta.mode2Title || 'Order Builder'),
+            desc: isAr ? 'رتّب البطاقات بالترتيب الصحيح!' : (gameMeta.mode2Desc || 'Order items cleanly!'),
             activeBg: 'bg-[#132645]'
           },
           {
             id: 'sprint',
-            icon: '⚡',
+            icon: easyNoTimer ? '🌟' : '⚡',
             badge: tGrade(activeGrade),
-            title: isAr ? 'سباق الإنجليزية السريع' : 'English Speed Sprint',
-            desc: isAr ? 'تحدي ٣٠ ثانية' : '30-second English boost',
+            title: isAr ? (easyNoTimer ? 'لعبة الصور اللطيفة' : 'تحدي الإنجليزية السريع') : (gameMeta.mode3Title || 'English Quick Pop'),
+            desc: isAr ? (easyNoTimer ? 'بدون توقيت • خذ وقتك!' : 'تحدي ٣٠ ثانية') : (gameMeta.mode3Desc || 'Quick English challenge'),
             activeBg: 'bg-[#8f1d21]'
           }
         ].map((g) => {
@@ -302,17 +291,17 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-extrabold">
-                {isAr ? '🔵 فقاعات الكلمات الإنجليزية العائمة' : '🔵 Floating English Word Bubbles'}
+                🔵 {isAr ? 'فقاعات الكلمات الإنجليزية العائمة' : (gameMeta.mode1Title || 'Floating English Word Bubbles')}
               </h2>
               <p className="text-xs text-[var(--muted)]">
                 {isAr
-                  ? 'اضغط على فقاعة السؤال الزرقاء ثم على فقاعة الإجابة الذهبية المطابقة!'
-                  : 'Tap a blue question bubble, then tap its matching gold answer bubble!'}
+                  ? 'اضغط على البطاقة الزرقاء ثم على المطابقة الذهبية!'
+                  : (gameMeta.mode1Desc || 'Tap a blue bubble, then tap its matching gold bubble!')}
               </p>
             </div>
             <div className="flex items-center gap-2">
               <span className="rounded-full bg-amber-100 dark:bg-amber-900/40 px-3.5 py-1.5 text-xs font-extrabold text-amber-800 dark:text-amber-200">
-                ✨ {matchedIds.length}/{pairs.length} Pairs
+                ✨ {matchedIds.length}/{pairs.length} {isAr ? 'أزواج' : 'Pairs'}
               </span>
               <SpringButton
                 onClick={() => {
@@ -332,7 +321,7 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
             <div className="grid gap-6 md:grid-cols-2">
               <div className="space-y-3">
                 <p className="text-center text-xs font-extrabold uppercase tracking-wider text-sky-700 dark:text-sky-300">
-                  🔵 Challenge Bubbles
+                  🔵 {isAr ? 'الفقاعات' : 'Match Cards'}
                 </p>
                 <div className="grid grid-cols-1 gap-3">
                   {pairs.map((p, i) => (
@@ -351,7 +340,7 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
 
               <div className="space-y-3">
                 <p className="text-center text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                  🟠 Answer Bubbles
+                  🟠 {isAr ? 'الإجابات' : 'Answers'}
                 </p>
                 <div className="grid grid-cols-1 gap-3">
                   {shuffledRight.map((p, i) => (
@@ -468,38 +457,48 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
         </SpringCard>
       )}
 
-      {/* Mode 3: English Speed Sprint */}
+      {/* Mode 3: Class-Specific Speed Sprint OR Calm KG1 Pop */}
       {mode === 'sprint' && (
         <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-6 text-center space-y-5">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-extrabold flex items-center gap-2">
-              <Zap className="h-5 w-5 text-amber-500" /> {isAr ? `سباق الإنجليزية السريع (${tGrade(activeGrade)})` : `English Speed Sprint (${tGrade(activeGrade)})`}
+              <Zap className="h-5 w-5 text-amber-500" /> {isAr ? `لعبة ${tGrade(activeGrade)}` : `${gameMeta.mode3Title || 'English Quick Pop'} (${tGrade(activeGrade)})`}
             </h2>
             <div className="flex items-center gap-3 text-sm font-extrabold">
               <span className="rounded-full bg-amber-100 dark:bg-amber-900/40 px-3 py-1 text-amber-800 dark:text-amber-200">
-                Score: {sprintScore}
+                {isAr ? 'النقاط' : 'Score'}: {sprintScore}
               </span>
-              <span className="rounded-full bg-rose-100 dark:bg-rose-900/40 px-3 py-1 text-rose-700 dark:text-rose-200">
-                ⏱ {sprintTime}s
-              </span>
+              {easyNoTimer ? (
+                <span className="rounded-full bg-emerald-100 dark:bg-emerald-900/40 px-3 py-1 text-emerald-700 dark:text-emerald-200">
+                  {isAr ? `السؤال ${Math.min(5, sprintAsked + 1)}/5` : `Card ${Math.min(5, sprintAsked + 1)}/5 • No Rush`}
+                </span>
+              ) : (
+                <span className="rounded-full bg-rose-100 dark:bg-rose-900/40 px-3 py-1 text-rose-700 dark:text-rose-200">
+                  ⏱ {sprintTime}s
+                </span>
+              )}
             </div>
           </div>
 
           {!sprintRunning ? (
             <div className="py-8 space-y-4">
               <p className="text-sm text-[var(--muted)]">
-                {sprintTime === 0
-                  ? `Time up! Final Sprint Score: ${sprintScore}!`
-                  : activeGrade <= 0
-                  ? 'Pick the right letter sound or easy word in 30 seconds!'
-                  : 'Answer as many quick English word & grammar questions as you can in 30 seconds!'}
+                {sprintTime === 0 || (easyNoTimer && sprintAsked >= 5)
+                  ? `🌟 Well done! Score: ${sprintScore}!`
+                  : easyNoTimer
+                  ? 'Tap the matching sound or picture word — take all the time you need!'
+                  : (gameMeta.mode3Desc || 'Answer quick English challenges in 30 seconds!')}
               </p>
               <SpringButton
                 onClick={startSprint}
                 className="rounded-full bg-[#8f1d21] px-8 py-3 text-sm font-extrabold text-white shadow-lg"
               >
                 <Sparkles className="inline h-4 w-4 mr-1.5" />
-                {sprintTime === 0 ? 'Play Again' : 'Start 30s Sprint'}
+                {sprintTime === 0 || (easyNoTimer && sprintAsked >= 5)
+                  ? (isAr ? 'العب مرة أخرى' : 'Play Again')
+                  : easyNoTimer
+                  ? (isAr ? 'ابدأ اللعب 🌟' : 'Start Playing 🌟')
+                  : (isAr ? 'ابدأ التحدي' : 'Start 30s Sprint')}
               </SpringButton>
             </div>
           ) : sprintQ ? (

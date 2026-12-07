@@ -19,10 +19,10 @@ function getMemStore() {
       quizAttempts: [],
       gameScores: [],
       studyNotes: {
-        4: 'Cambridge Grade 4 Notes:\n• Equivalent fractions: multiply numerator & denominator by the same number!'
+        4: 'IPS English Grade 4 Notes:\n• Use connectives like although, because, and however to join ideas smoothly!'
       },
       earnedAwards: [
-        { award_code: 'first_steps', title: 'Cambridge Explorer', unlocked_at: new Date().toISOString() },
+        { award_code: 'first_steps', title: 'English Explorer', unlocked_at: new Date().toISOString() },
         { award_code: 'streak_5', title: '5-Day Study Streak', unlocked_at: new Date().toISOString() }
       ],
       activityChecks: {},
@@ -68,7 +68,7 @@ function computeUnlockedAwards(profile, skillProgressMap, quizAttempts) {
     newAwards.push({ award_code: 'first_video', title: 'Video Scholar' });
   }
   if ((quizAttempts || []).length >= 1) {
-    newAwards.push({ award_code: 'checkpoint_challenger', title: 'Cambridge Checkpoint Challenger' });
+    newAwards.push({ award_code: 'checkpoint_challenger', title: 'English Checkpoint Challenger' });
   }
   return newAwards;
 }

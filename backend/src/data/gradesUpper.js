@@ -1,208 +1,112 @@
-import { makeSkill } from './curriculumHelpers.js';
+import { buildGradeEntry } from './curriculumHelpers.js';
 
 /**
- * Pure Cambridge Lower Secondary English 0861 — Grades 7 to 9 (Stages 7–9)
+ * Pure IPS English Upper School (Grades 7 to 9)
+ * 10 Video & Practice Lessons per class — rhetoric, inference, synthesis & essay craft.
  */
 export const GRADES_UPPER = {
-  7: {
+  [7]: buildGradeEntry({
     grade: 7,
     code: 'G7',
     shortLabel: 'G7',
     label: 'Grade 7',
-    stage: 'Cambridge Lower Secondary English 0861 • Stage 7',
+    stage: 'Secondary English • Grade 7',
     band: 'Young Scholars',
-    cefr: 'A2+',
+    cefr: 'Level 7',
     emoji: '📖',
     color: '#132645',
-    description: 'Formal connectives, semicolons, implicit meaning & writer effects (0861 Stage 7).',
-    topics: [
-      {
-        id: 'g7-en-tA',
-        subject: 'english',
-        letter: 'A',
-        title: 'Formal Connectives & Writer’s Craft',
-        cambridgeStrand: 'Reading & Structure (7Rv / 7Wg / 7Wc)',
-        skills: [
-          makeSkill({
-            id: 'en7-a1',
-            code: 'EN7.A1',
-            grade: 7,
-            topicId: 'g7-en-tA',
-            subject: 'english',
-            title: 'Formal linking adverbs & semicolon punctuation',
-            cambridgeCode: '7Wg.01 / 7Ws.03',
-            videoTitle: 'Writing with Precision: Semicolons & Connectives',
-            duration: 34,
-            subtitleSteps: [
-              { time: 0, text: 'Lower Secondary essays shine when clauses link formally: however, consequently, moreover.' },
-              { time: 12, text: 'A semicolon (;) joins two closely related complete sentences!' },
-              { time: 24, text: 'Notice how implicit clues show feelings without stating them directly.' }
-            ],
-            checkpoint: {
-              question: 'Which mark can replace "and" to join two closely related independent clauses?',
-              choices: ['Semicolon (;)', 'Question mark (?)', 'Apostrophe (\')'],
-              answer: 'Semicolon (;)',
-              explanation: 'A semicolon smoothly links two related independent clauses!'
-            },
-            keywords: [
-              { word: 'Consequently', arabic: 'ونتيجةً لذلك', def: 'Formal adverb meaning "as a result".' },
-              { word: 'Inference', arabic: 'الاستنتاج', def: 'Reading between the lines from clues in the text.' }
-            ],
-            example: {
-              prompt: 'Spot the formal connective showing addition:',
-              visual: { kind: 'englishCard', badge: 'CONNECTIVE', word: 'Moreover', emoji: '🔗', hint: 'Adds another supporting point' },
-              solutionSteps: ['"Moreover" adds a further strong point to an argument.'],
-              answer: 'Moreover'
-            },
-            generatorKey: 'g7_rhetoric_connectives',
-            questionBank: [
-              {
-                type: 'choice',
-                prompt: 'Which word signals an opposite contrast formally?',
-                choices: ['Nevertheless', 'Therefore', 'Similarly'],
-                answer: 'Nevertheless',
-                explanation: '"Nevertheless" contrasts a previous idea formally.'
-              }
-            ]
-          })
-        ]
-      }
-    ]
-  },
+    description: 'Semicolons, formal linking adverbs, atmosphere analysis, and structured arguments.',
+    topicA: {
+      title: 'Sentence Variety & Linking Precision',
+      strand: 'Punctuation & Cohesion',
+      skills: [
+        { id: 'en7-a1', title: 'Formal Linking Adverbs & Semicolons', videoTitle: 'Nevertheless, Consequently & Semicolons', badge: 'G7.EN.1', emoji: '📝', steps: ['Join balanced clauses with a semicolon (;).', 'Pair with formal connectives: consequently, nevertheless!', 'Follow linking adverbs with a comma!'], q: 'Choose the best formal contrasting link: "The voyage was risky; ___, crew sailed safely."', choices: ['nevertheless', 'because', 'so'], answer: 'nevertheless', explain: '"nevertheless" signals formal contrast across a semicolon.', kw: [{ word: 'Nevertheless', arabic: 'مع ذلك', def: 'Formal contrasting adverb.' }], gen: 'g7_rhetoric_connectives' },
+        { id: 'en7-a2', title: 'Participle Phrases (-ing / -ed Openers)', videoTitle: 'Opening With Flowing Motion', badge: 'G7.EN.2', emoji: '🌬️', steps: ['Open smoothly: "Guided by starlight, sailors..."!', 'Make sure the comma subject matches who performs the participle!', 'Avoid dangling modifiers!'], q: 'Best sentence avoiding a dangling participle:', choices: ['Crossing the bridge, Nadia spotted boats below.', 'Crossing the bridge, the sky looked very bright.', 'Nadia crossing bridge blue.'], answer: 'Crossing the bridge, Nadia spotted boats below.', explain: 'Nadia clearly performs the action of crossing.', kw: [{ word: 'Participle', arabic: 'عبارة وصفية', def: 'Begins with -ing or -ed verb.' }], gen: 'g7_rhetoric_connectives' },
+        { id: 'en7-a3', title: 'Colons, Semicolons & Em-Dashes', videoTitle: 'Three Precision Clause Separators', badge: 'G7.EN.3', emoji: '✍️', steps: ['Use colon (:) before proofs or lists.', 'Use semicolon (;) between linked equals.', 'Use em-dash (—) for sharp emphasis!'], q: 'Which joins two independent thoughts neatly?', choices: ['Music filled the courtyard; lanterns swayed softly.', 'Music filled the courtyard; while.', 'Although lanterns swayed; softly.'], answer: 'Music filled the courtyard; lanterns swayed softly.', explain: 'Both sides of a semicolon must stand independently.', kw: [{ word: 'Semicolon', arabic: 'فاصلة منقوطة', def: 'Links balanced clauses.' }], gen: 'g7_rhetoric_connectives' },
+        { id: 'en7-a4', title: 'Precise Academic Verbs', videoTitle: 'Demonstrates, Highlights & Conveys', badge: 'G7.EN.4', emoji: '📚', steps: ['Upgrade "the writer says" to stronger analytical verbs!', 'Use highlights, suggests, emphasizes, illustrates!', 'Creates authoritative analysis!'], q: 'Pick the crispest analytical verb replacing "shows":', choices: ['demonstrates', 'talks', 'does'], answer: 'demonstrates', explain: '"demonstrates" signals clear textual proof.', kw: [{ word: 'Demonstrate', arabic: 'يُظهر / يبرهن', def: 'Proves through evidence.' }], gen: 'g7_rhetoric_connectives' },
+        { id: 'en7-a5', title: 'Nominalization for Formal Prose', videoTitle: 'Turn Verbs Into Academic Nouns', badge: 'G7.EN.5', emoji: '🏛️', steps: ['Shift "people preserve heritage" → "the preservation of heritage".', 'Condenses formal explanations gracefully!', 'Balances clear subject verbs!'], q: 'Formal noun transformation of "preserve":', choices: ['preservation', 'preservingly', 'preservering'], answer: 'preservation', explain: '"preservation" names the ongoing process formally.', kw: [{ word: 'Preservation', arabic: 'حفظ التراث', def: 'Act of protecting.' }], gen: 'g7_rhetoric_connectives' }
+      ]
+    },
+    topicB: {
+      title: 'Imagery Analysis & Travel Writing',
+      strand: 'Inference & Figurative Analysis',
+      skills: [
+        { id: 'en7-b1', title: 'Analyse Personification Effects', videoTitle: 'Giving Human Feeling to Nature', badge: 'G7.EN.6', emoji: '🍃', steps: ['Spot human verbs attached to wind, sea, or stones!', 'Ask: What mood does this create?', 'Quote 2–3 exact words concisely!'], q: 'Identify the device: "The wind whispered secrets through palm fronds."', choices: ['Personification', 'Pronoun', 'Fact'], answer: 'Personification', explain: 'Wind does not whisper—it acts softly like a person.', kw: [{ word: 'Personification', arabic: 'تشخيص', def: 'Human traits in nature.' }], gen: 'g7_rhetoric_connectives' },
+        { id: 'en7-b2', title: 'Implicit vs Explicit Meaning', videoTitle: 'Quote Evidence + Explain Subtext', badge: 'G7.EN.7', emoji: '🔍', steps: ['Explicit ideas are stated openly.', 'Implicit hints demand reading word connotations!', 'Support inference with an exact short phrase!'], q: 'What does an "implicit" clue mean?', choices: ['Suggested indirectly by writer word choice', 'Bolded dictionary heading', 'Wrongly spelled word'], answer: 'Suggested indirectly by writer word choice', explain: 'Readers infer implicit meaning through connotations.', kw: [{ word: 'Implicit', arabic: 'ضمني', def: 'Hinted rather than stated directly.' }], gen: 'g7_rhetoric_connectives' },
+        { id: 'en7-b3', title: 'Narrative Perspective (1st vs 3rd Person)', videoTitle: 'Intimate Bias vs Wide View', badge: 'G7.EN.8', emoji: '👁️', steps: ['First person ("I") builds intimacy and bias.', 'Third-person omniscient sees multiple minds.', 'Compare how perspective alters reader sympathy!'], q: 'What advantage does first-person narration bring?', choices: ['Direct access to narrator thoughts & intimacy', 'Always shows every planet simultaneously', 'Removes human voice'], answer: 'Direct access to narrator thoughts & intimacy', explain: 'Readers see events intimately through one voice.', kw: [{ word: 'Perspective', arabic: 'وجهة النظر', def: 'Lens of storytelling.' }], gen: 'g7_rhetoric_connectives' },
+        { id: 'en7-b4', title: 'Atmosphere & Contrast Shifts', videoTitle: 'Track Structural Turning Points', badge: 'G7.EN.9', emoji: '🌅', steps: ['Track mood at start, middle, and ending!', 'Notice lighting, weather, and sentence pace shifts!', 'Comment on why tension rises or resolves!'], q: 'Shifting from sunny chatter to quiet twilight creates:', choices: ['A mood shift building anticipation', 'Alphabetical order', 'Simple arithmetic'], answer: 'A mood shift building anticipation', explain: 'Atmospheric shifts alert readers to turning points.', kw: [{ word: 'Turn', arabic: 'نقطة تحول', def: 'Structural shift in mood.' }], gen: 'g7_rhetoric_connectives' },
+        { id: 'en7-b5', title: 'Craft Descriptive Travelogues', videoTitle: 'Blend Sensory Prose With Voice', badge: 'G7.EN.10', emoji: '⛵', steps: ['Capture sights, warmth, texture, and cultural detail.', 'Vary openings cleanly between observation & reflection!', 'Finish with an enduring lasting image!'], q: 'Best feature elevating descriptive travel writing:', choices: ['Focused sensory detail and personal reflection', 'Only dry train schedules', 'Repeated identical sentence starters'], answer: 'Focused sensory detail and personal reflection', explain: 'Vivid scenes paired with reflection bring journeys alive.', kw: [{ word: 'Travelogue', arabic: 'أدب الرحلات', def: 'Written travel narrative.' }], gen: 'g7_rhetoric_connectives' }
+      ]
+    }
+  }),
 
-  8: {
+  [8]: buildGradeEntry({
     grade: 8,
     code: 'G8',
     shortLabel: 'G8',
     label: 'Grade 8',
-    stage: 'Cambridge Lower Secondary English 0861 • Stage 8',
+    stage: 'Secondary English • Grade 8',
     band: 'Young Scholars',
-    cefr: 'B1-',
+    cefr: 'Level 8',
     emoji: '⚖️',
     color: '#132645',
-    description: 'Rhetorical devices, tone shifts, counter-arguments & essays (0861 Stage 8).',
-    topics: [
-      {
-        id: 'g8-en-tA',
-        subject: 'english',
-        letter: 'A',
-        title: 'Rhetoric, Tone Shifts & Argumentative Writing',
-        cambridgeStrand: 'Rhetoric & Analysis (8Ri / 8Wc)',
-        skills: [
-          makeSkill({
-            id: 'en8-a1',
-            code: 'EN8.A1',
-            grade: 8,
-            topicId: 'g8-en-tA',
-            subject: 'english',
-            title: 'Analyse persuasive rhetoric, tone & counter-arguments',
-            cambridgeCode: '8Ri.04 / 8Wc.05',
-            videoTitle: 'Persuasive Rhetoric: Ethos, Pathos & Counter-Points',
-            duration: 36,
-            subtitleSteps: [
-              { time: 0, text: 'Strong speakers weave rhetorical questions, rule of three, and vivid imagery!' },
-              { time: 12, text: 'Acknowledging a counter-argument then refuting it builds instant credibility.' },
-              { time: 24, text: 'Watch how tone can shift from worried to hopeful across a passage.' }
-            ],
-            checkpoint: {
-              question: 'What is a "counter-argument" inside a persuasive essay?',
-              choices: [
-                'Addressing the opposing viewpoint fairly before answering it',
-                'Repeating the title ten times',
-                'Writing without any punctuation'
-              ],
-              answer: 'Addressing the opposing viewpoint fairly before answering it',
-              explanation: 'Evaluating and refuting an opposing view strengthens persuasion.'
-            },
-            keywords: [
-              { word: 'Rhetorical Question', arabic: 'سؤال بلاغي', def: 'Question asked for dramatic effect rather than a literal reply.' },
-              { word: 'Tone', arabic: 'نبرة النص', def: 'The writer’s attitude or mood conveyed through word choices.' }
-            ],
-            example: {
-              prompt: 'Spot the "Rule of Three":',
-              visual: { kind: 'englishCard', badge: 'RHETORIC 0861', word: 'Clear, Brave, True', emoji: '⚖️', hint: 'Three parallel powerful words' },
-              solutionSteps: ['Grouping three balanced words boosts rhythm and memory.'],
-              answer: 'Clear, Brave, True'
-            },
-            generatorKey: 'g8_9_exam_analysis',
-            questionBank: [
-              {
-                type: 'choice',
-                prompt: 'Which tone best describes an article urging urgent protection of coral reefs?',
-                choices: ['Passionate and urgent', 'Indifferent and bored', 'Playfully nonsensical'],
-                answer: 'Passionate and urgent',
-                explanation: 'Action-focused language creates an urgent, passionate tone.'
-              }
-            ]
-          })
-        ]
-      }
-    ]
-  },
+    description: 'Persuasive rhetoric, tone, counter-arguments, and analytical essays.',
+    topicA: {
+      title: 'Rhetoric, Bias & Persuasion',
+      strand: 'Persuasive Craft & Evaluation',
+      skills: [
+        { id: 'en8-a1', title: 'Ethos, Pathos & Logos Appeals', videoTitle: 'Credibility, Emotion & Logic', badge: 'G8.EN.1', emoji: '⚖️', steps: ['Ethos trusts credible expertise.', 'Pathos stirs empathy & values.', 'Logos builds logical evidence!'], q: 'Citing verified coral reef statistics uses which appeal?', choices: ['Logos (Logic & Evidence)', 'Rhyme scheme', 'Slapstick comedy'], answer: 'Logos (Logic & Evidence)', explain: 'Verified facts appeal rationally (Logos).', kw: [{ word: 'Logos', arabic: 'المنطق والدليل', def: 'Fact-based reasoning.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en8-a2', title: 'Rhetorical Questions & Triplets', videoTitle: 'Shape Persuasive Cadence', badge: 'G8.EN.2', emoji: '🎤', steps: ['Rule of three locks memorable phrases ("clean, vibrant, lasting").', 'Rhetorical questions draw readers onto your side!', 'Deliver measured punchy climaxes!'], q: 'Which displays persuasive "Rule of Three"?', choices: ['Clearer skies, cleaner coasts, stronger communities.', 'Blue sea.', 'Birds fly up and go home.'], answer: 'Clearer skies, cleaner coasts, stronger communities.', explain: 'Parallel triplets create rhythmic persuasion.', kw: [{ word: 'Rhetoric', arabic: 'بلاغة الإقناع', def: 'Art of persuasive speech.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en8-a3', title: 'Spot Writer Tone & Attitude', videoTitle: 'Urgent, Measured, Cynical or Hopeful', badge: 'G8.EN.3', emoji: '🧭', steps: ['Read adjective & verb connotations closely.', '"Immediate peril demands courage" sounds urgent!', 'Compare contrasting tones smoothly!'], q: 'Which tone best fits an appeal urged for swift conservation?', choices: ['Passionate and urgent', 'Dismissive and bored', 'Silly comic parody'], answer: 'Passionate and urgent', explain: 'Strong verbs and moral framing show urgency.', kw: [{ word: 'Tone', arabic: 'نبرة الكاتب', def: 'Writer attitude in word choice.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en8-a4', title: 'Concede & Refute Counter-Arguments', videoTitle: 'Address Critics With Authority', badge: 'G8.EN.4', emoji: '🛡️', steps: ['Acknowledge opposing concern calmly ("While critics cite cost,").', 'Refute gracefully ("...long-term resilience far outweighs...")!', 'Makes persuasion unbeatable!'], q: 'Best sentence opening showing fair counter-argument:', choices: ['While critics raise short-term costs, evidence proves long-term gains.', 'Critics are wrong and foolish always.', 'Nobody else has an idea.'], answer: 'While critics raise short-term costs, evidence proves long-term gains.', explain: 'Fair concession strengthens writer credibility.', kw: [{ word: 'Rebuttal', arabic: 'دحض الحجة', def: 'Reasoned answer to opposition.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en8-a5', title: 'Detect Subtle Media Bias', videoTitle: 'Loaded Language vs Neutral Reporting', badge: 'G8.EN.5', emoji: '📰', steps: ['Compare neutral "announced policy" vs loaded "pushed reckless scheme".', 'Check whose voices get quoted!', 'Question unstated assumptions!'], q: 'Which headline uses LOADED persuasive bias?', choices: ['Reckless plan threatens neighbourhood calm', 'Council reviews updated courtyard hours', 'Minutes published Friday morning'], answer: 'Reckless plan threatens neighbourhood calm', explain: '"Reckless" and "threatens" steer emotion forcefully.', kw: [{ word: 'Bias', arabic: 'تحيّز', def: 'One-sided leaning in framing.' }], gen: 'g8_9_exam_analysis' }
+      ]
+    },
+    topicB: {
+      title: 'Literary Craft & Analytical Paragraphs',
+      strand: 'Imagery, Structure & Close Reading',
+      skills: [
+        { id: 'en8-b1', title: 'Evaluate Irony & Paradox', videoTitle: 'Contrast Between Seeming & Reality', badge: 'G8.EN.6', emoji: '🎭', steps: ['Situational irony flips expectations.', 'Dramatic irony lets readers know what characters miss!', 'Explain effect on tension or humor!'], q: 'What defines IRONY in literature?', choices: ['Contrast between expectation and reality', 'Repeating identical vowels', 'Alphabetic glossary order'], answer: 'Contrast between expectation and reality', explain: 'Irony highlights sharp unexpected contrast.', kw: [{ word: 'Irony', arabic: 'مفارقة', def: 'Unexpected contrast.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en8-b2', title: 'Track Extended Metaphors', videoTitle: 'Weave One Central Image Across Stanzas', badge: 'G8.EN.7', emoji: '🕸️', steps: ['Spot recurring metaphors (life as a storm voyage)!', 'Analyze how connected words build thematic unity!', 'Reference multiple lines seamlessly!'], q: 'What is an extended metaphor?', choices: ['One core comparison developed across multiple lines', 'Two accidental typos', 'A footnote bibliography'], answer: 'One core comparison developed across multiple lines', explain: 'Deepens symbolic unity across text.', kw: [{ word: 'Extended Metaphor', arabic: 'استعارة ممتدة', def: 'Sustained comparison.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en8-b3', title: 'Compare Unseen Non-Fiction Texts', videoTitle: 'Synthesize Purpose & Audience Differences', badge: 'G8.EN.8', emoji: '📊', steps: ['Identify Audience + Purpose + Format for each text!', 'Use "Whereas Text A emphasizes..., Text B shifts focus to..."!', 'Avoid summarizing one separately at a time!'], q: 'Best comparative connective linking contrasting texts:', choices: ['Whereas', 'Also too', 'Then next'], answer: 'Whereas', explain: '"Whereas" contrasts two viewpoints in one clean sentence.', kw: [{ word: 'Compare', arabic: 'مقارنة', def: 'Examine similarities and differences.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en8-b4', title: 'Embed Evidence in PEE / PEEL Essays', videoTitle: 'Point • Embedded Quote • Explain', badge: 'G8.EN.9', emoji: '📖', steps: ['Make clear analytical Point.', 'Blend short exact quotes grammatically into your sentence!', 'Zoom into 1 powerful key word effect!'], q: 'Most polished way to weave text proof:', choices: ['The writer describes sailors as "steadfast guardians," conveying dignity.', 'Quote: "steadfast guardians." That is nice.', 'Line 4 says words.'], answer: 'The writer describes sailors as "steadfast guardians," conveying dignity.', explain: 'Fluent short quotation reads naturally.', kw: [{ word: 'Embed', arabic: 'دمج الاقتباس', def: 'Weave quotes naturally.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en8-b5', title: 'Editorial Articles With Flair', videoTitle: 'Headlines, Hooks & Memorable Endings', badge: 'G8.EN.10', emoji: '🗞️', steps: ['Write punchy headline & standfirst!', 'Balance lively anecdote + credible facts!', 'Echo opening hook at conclusion for circular structure!'], q: 'What creates satisfying circular article structure?', choices: ['Echoing opening hook or motif at closing conclusion', 'Ending mid-sentence suddenly', 'Repeating paragraph 1 word for word'], answer: 'Echoing opening hook or motif at closing conclusion', explain: 'Ties ideas neatly together for reader.', kw: [{ word: 'Circular Ending', arabic: 'خاتمة دائرية', def: 'Returns to opening image.' }], gen: 'g8_9_exam_analysis' }
+      ]
+    }
+  }),
 
-  9: {
+  [9]: buildGradeEntry({
     grade: 9,
     code: 'G9',
     shortLabel: 'G9',
     label: 'Grade 9',
-    stage: 'Cambridge Lower Secondary English 0861 • Stage 9 Checkpoint',
+    stage: 'Secondary English • Grade 9',
     band: 'Young Scholars',
-    cefr: 'B1',
+    cefr: 'Level 9',
     emoji: '🎓',
     color: '#132645',
-    description: 'Checkpoint synthesis, concise summaries, literary analysis & formal register (0861 Stage 9).',
-    topics: [
-      {
-        id: 'g9-en-tA',
-        subject: 'english',
-        letter: 'A',
-        title: 'Checkpoint Synthesis & Literary Evaluation',
-        cambridgeStrand: 'Summary, Synthesis & Exam Prep (9Rs / 9Wc)',
-        skills: [
-          makeSkill({
-            id: 'en9-a1',
-            code: 'EN9.A1',
-            grade: 9,
-            topicId: 'g9-en-tA',
-            subject: 'english',
-            title: 'Distil key points for summaries & evaluate language choices',
-            cambridgeCode: '9Rs.02 / 9Rv.04',
-            videoTitle: 'Cambridge Checkpoint: Summary & Critical Evaluation',
-            duration: 36,
-            subtitleSteps: [
-              { time: 0, text: 'Great Checkpoint summaries select core facts concisely in your own words!' },
-              { time: 12, text: 'Leave out extra anecdotes and long quotes when summarising.' },
-              { time: 24, text: 'Analyse WHY an author chose specific verbs or imagery to shape mood.' }
-            ],
-            checkpoint: {
-              question: 'When writing a Cambridge 0861 summary, what should you avoid?',
-              choices: ['Unnecessary anecdotes and personal opinions', 'Concise topic grouping', 'Your own paraphrased wording'],
-              answer: 'Unnecessary anecdotes and personal opinions',
-              explanation: 'Summaries stick objectively to main factual points concisely.'
-            },
-            keywords: [
-              { word: 'Paraphrase', arabic: 'إعادة صياغة', def: 'Expressing an idea clearly in your own concise words.' },
-              { word: 'Evaluate', arabic: 'تقييم نقدي', def: 'Judging how effectively a writer’s choices create impact.' }
-            ],
-            example: {
-              prompt: 'Pick the most concise formal register equivalent of "a whole bunch of folks":',
-              visual: { kind: 'englishCard', badge: 'FORMAL REGISTER', word: 'Numerous citizens', emoji: '🎓', hint: 'Academic Checkpoint style' },
-              solutionSteps: ['Replace slang "bunch of folks" with formal "numerous citizens".'],
-              answer: 'Numerous citizens'
-            },
-            generatorKey: 'g8_9_exam_analysis',
-            questionBank: [
-              {
-                type: 'choice',
-                prompt: 'Which phrase shows Formal Academic Register?',
-                choices: ['Evidence demonstrates significant progress.', 'Loads of awesome stuff happened!', 'It was totally epic, right?'],
-                answer: 'Evidence demonstrates significant progress.',
-                explanation: 'Formal writing uses objective, precise vocabulary rather than slang.'
-              }
-            ]
-          })
-        ]
-      }
-    ]
-  }
+    description: 'Concise synthesis, nuance evaluation, critical essays, and high-level composition.',
+    topicA: {
+      title: 'Synthesis, Summary & Nuance',
+      strand: 'Summary & Text Evaluation',
+      skills: [
+        { id: 'en9-a1', title: 'Concise Synthesis & Summary Craft', videoTitle: 'Distil Core Ideas in Own Words', badge: 'G9.EN.1', emoji: '📄', steps: ['Extract relevant points strictly fitting the prompt!', 'Combine duplicate points crisply!', 'Paraphrase cleanly without lifting whole clauses!'], q: 'Best practice for Grade 9 formal summaries:', choices: ['Combine relevant points concisely in your own words', 'Copy full paragraphs identically', 'Add unrelated personal stories'], answer: 'Combine relevant points concisely in your own words', explain: 'High-scoring summaries synthesize concisely in original phrasing.', kw: [{ word: 'Synthesis', arabic: 'تجميع وتلخيص', def: 'Weave key ideas smoothly.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en9-a2', title: 'Evaluate Nuance & Implicit Subtext', videoTitle: 'Shade of Meaning Beyond Literal', badge: 'G9.EN.2', emoji: '🔬', steps: ['Analyze subtle hesitation, irony, or ambivalence!', 'Distinguish "confident" from "boastful" or "reluctant"!', 'Explain how context alters connotation!'], q: 'Which word best captures mixed uncertain feelings?', choices: ['ambivalent', 'delighted', 'furious'], answer: 'ambivalent', explain: '"ambivalent" expresses simultaneous mixed feelings.', kw: [{ word: 'Ambivalent', arabic: 'متردد / متناقض الشعور', def: 'Holding mixed feelings.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en9-a3', title: 'Critical Viewpoint Comparisons', videoTitle: 'Evaluate How Writers Construct Voice', badge: 'G9.EN.3', emoji: '⚖️', steps: ['Compare authorial methods—structure, imagery, register!', 'Weigh why one persuades intellectually while another evokes sympathy!', 'Use tentative analytical modals ("suggests", "implies")!'], q: 'Why evaluate writer methods rather than only plot summary?', choices: ['Analysis explains HOW choices shape reader response', 'Plot summary counts words easily', 'Methods avoid reading the passage'], answer: 'Analysis explains HOW choices shape reader response', explain: 'Critical essays focus on writer craft and reader effect.', kw: [{ word: 'Evaluate', arabic: 'يُقيّم نقدياً', def: 'Judge effectiveness with evidence.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en9-a4', title: 'Structural Foreshadowing & Pacing', videoTitle: 'Subtle Warnings & Cyclical Openings', badge: 'G9.EN.4', emoji: '⏳', steps: ['Notice early ominous details hinting future events!', 'Track macro-structure from calm opening to crisis to reflection!', 'Link syntax rhythm to narrative tension!'], q: 'An early cracked compass hinting coming danger demonstrates:', choices: ['Foreshadowing', 'Alphabetizing', 'Glossary labeling'], answer: 'Foreshadowing', explain: 'Subtle early symbols prepare readers for conflict.', kw: [{ word: 'Foreshadowing', arabic: 'تلميح استباقي', def: 'Early hint of future events.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en9-a5', title: 'Discursive & Evaluative Vocabulary', videoTitle: 'Academic Precision in Essays', badge: 'G9.EN.5', emoji: '💎', steps: ['Deploy accurate qualifiers: "undoubtedly", "ostensibly", "primarily".', 'Avoid vague filler ("a lot of stuff")!', 'Keep reasoning tight and crisp!'], q: 'Precise replacement for "on the surface seems":', choices: ['ostensibly', 'happily', 'loudly'], answer: 'ostensibly', explain: '"ostensibly" contrasts outward appearance from underlying truth.', kw: [{ word: 'Ostensibly', arabic: 'ظاهرياً', def: 'Apparently on the surface.' }], gen: 'g8_9_exam_analysis' }
+      ]
+    },
+    topicB: {
+      title: 'Composition Mastery & Exam Prep',
+      strand: 'Narrative, Discursive & Craft',
+      skills: [
+        { id: 'en9-b1', title: 'Discursive Essay Frameworks', videoTitle: 'Thesis • Balanced Analysis • Verdict', badge: 'G9.EN.6', emoji: '🏛️', steps: ['Open with nuanced thesis framing complexity.', 'Dedicate paragraphs to distinct dimensions cleanly!', 'Conclude with reasoned final synthesis!'], q: 'What anchors a strong discursive essay opening?', choices: ['A clear thesis outlining nuanced scope', 'Random unrelated riddle', 'Only bullet fragments'], answer: 'A clear thesis outlining nuanced scope', explain: 'A focused thesis gives readers roadmap and purpose.', kw: [{ word: 'Thesis', arabic: 'أطروحة المقال', def: 'Central argument of essay.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en9-b2', title: 'Mastery of Complex Syntax', videoTitle: 'Periodic, Compound-Complex & Cleft Forms', badge: 'G9.EN.7', emoji: '🖋️', steps: ['Place key reveal at end of periodic sentence!', 'Use clean parallel balanced phrasing!', 'Avoid comma splices relentlessly!'], q: 'Which sentence avoids a comma splice accurately?', choices: ['Storms swept inland; however, villages stood firm.', 'Storms swept inland, villages stood firm.', 'Storms swept inland, however, villages stood firm.'], answer: 'Storms swept inland; however, villages stood firm.', explain: 'Use semicolon (not comma) before transitional "however".', kw: [{ word: 'Syntax', arabic: 'تركيب الجملة', def: 'Arrangement of words & clauses.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en9-b3', title: 'Controlled Narrative Voice & Motif', videoTitle: 'Unify Descriptive Storytelling', badge: 'G9.EN.8', emoji: '🌊', steps: ['Weave a recurring symbol (lantern, tide, key) delicately.', 'Prioritize character interiority over loud melodrama!', 'Leave a resonant final line!'], q: 'What is a recurring meaningful symbol across a story called?', choices: ['A motif', 'A typo', 'An index'], answer: 'A motif', explain: 'A motif evolves alongside theme through repetition.', kw: [{ word: 'Motif', arabic: 'عنصر رمزي متكرر', def: 'Recurring thematic image.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en9-b4', title: 'Targeted Text Transformation', videoTitle: 'Write in Character Role (Letter/Speech)', badge: 'G9.EN.9', emoji: '🎭', steps: ['Extract factual anchors strictly from source passage!', 'Adopt authentic persona, voice & audience awareness!', 'Infer plausible reactions aligned with source clues!'], q: 'Key rule for directed role-play speech/letter tasks:', choices: ['Ground responses in source details while adopting persona', 'Invent sci-fi superpowers ignoring text', 'Write summary notes only'], answer: 'Ground responses in source details while adopting persona', explain: 'Directed writing blends factual text fidelity with authentic voice.', kw: [{ word: 'Persona', arabic: 'شخصية المتحدث', def: 'Adopted character voice.' }], gen: 'g8_9_exam_analysis' },
+        { id: 'en9-b5', title: 'Proofreading, Clarity & Concision', videoTitle: 'Edit Weak Phrasing With Precision', badge: 'G9.EN.10', emoji: '✨', steps: ['Cut wordy padding ("due to the fact that" → "because").', 'Check agreement, homophones, and punctuation precision!', 'Polish every sentence to gleam!'], q: 'Most concise revision of "at this current moment in time":', choices: ['now', 'presently inside this era', 'because'], answer: 'now', explain: 'Trimming redundant padding makes writing crisp.', kw: [{ word: 'Concision', arabic: 'إيجاز وبلاغة', def: 'Clean economy of words.' }], gen: 'g8_9_exam_analysis' }
+      ]
+    }
+  })
 };

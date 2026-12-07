@@ -74,7 +74,7 @@ export function AnalyticsTab({
           <div className="md:col-span-4 flex flex-col items-center justify-center rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-5">
             <SpringMasteryRing value={avgSmartScore} size={136} stroke={12} color="#b8862b" label="Avg SmartScore" />
             <span className="mt-3 rounded-full bg-amber-100 dark:bg-amber-900/40 px-3 py-1 text-xs font-extrabold text-amber-800 dark:text-amber-200">
-              {avgSmartScore >= 80 ? '🏆 Cambridge Proficient' : '🌱 Growing Strong'}
+              {avgSmartScore >= 80 ? '🏆 English Star Proficient' : '🌱 Growing Strong'}
             </span>
           </div>
 
@@ -105,7 +105,7 @@ export function AnalyticsTab({
             {/* Skill Breakdown Rows */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-xs font-bold text-[var(--muted)]">
-                <span>SmartScore by Cambridge Skill</span>
+                <span>SmartScore by English Skill</span>
                 <span>Tap any row to practice</span>
               </div>
               <div className="grid gap-2.5 sm:grid-cols-2">
@@ -135,12 +135,12 @@ export function AnalyticsTab({
         </div>
       </SpringCard>
 
-      {/* Cambridge Journey Atlas & Rewards */}
+      {/* English Journey Atlas & Rewards */}
       <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#0d7377] flex items-center gap-1.5">
-              <Compass className="h-4 w-4" /> Cambridge Journey Atlas & Rewards
+              <Compass className="h-4 w-4" /> English Journey Atlas & Rewards
             </p>
             <h3 className="font-serif-display text-2xl font-bold">
               {totalStars} Golden Stars Collected
@@ -241,7 +241,7 @@ export function AnalyticsTab({
 
         <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-5 space-y-3">
           <h3 className="font-serif-display text-xl font-bold flex items-center gap-2">
-            <Award className="h-5 w-5 text-amber-500" /> Cambridge Trophy Badges
+            <Award className="h-5 w-5 text-amber-500" /> English Trophy Badges
           </h3>
           {earnedAwards.length === 0 ? (
             <p className="text-sm text-[var(--muted)]">Complete videos, skills, or quizzes to earn trophy badges!</p>

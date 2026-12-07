@@ -500,7 +500,7 @@ export function PracticeTab({
               </form>
             ) : (
               <p className="py-12 text-center text-sm font-bold text-[var(--muted)]">
-                Loading Cambridge practice questions...
+                Loading English practice questions...
               </p>
             )}
           </SpringCard>

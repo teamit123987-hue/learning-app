@@ -72,7 +72,7 @@ export function QuizzesTab({ curriculum, activeGrade, audioEnabled, onQuizSaved 
           <Award className="h-9 w-9" />
         </div>
         <h2 className="font-serif-display text-2xl font-bold">
-          Cambridge {gradeLabel(activeGrade)} Checkpoint Complete!
+          IPS {gradeLabel(activeGrade)} Checkpoint Complete!
         </h2>
         <p className="text-base font-bold text-[#0d7377] dark:text-teal-300">
           First-Try Accuracy: {firstTryScore} / {questions.length} (+{Math.max(1, firstTryScore)} ⭐ Earned!)
@@ -192,7 +192,7 @@ export function QuizzesTab({ curriculum, activeGrade, audioEnabled, onQuizSaved 
               {showHint && (
                 <div className="mt-3 rounded-2xl border border-amber-300 bg-amber-50/70 dark:bg-amber-950/40 p-4 text-xs font-semibold text-amber-950 dark:text-amber-100">
                   <p className="font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300 mb-1">
-                    Cambridge Gentle Hint
+                    IPS Gentle Hint
                   </p>
                   {q.hint}
                 </div>

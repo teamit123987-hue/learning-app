@@ -61,7 +61,7 @@ router.get(
 
 router.get('/curriculum', (_req, res) => {
   res.json({
-    curriculumName: 'IPS English Learning Portal (KG 1 – Grade 9)',
+    curriculumName: 'IPS English Learning (KG 1 – Grade 9)',
     grades: getGradesOverview()
   });
 });
@@ -142,7 +142,7 @@ router.get(
     res.json({
       ...base,
       topics,
-      checkpointQuiz: [...extraQuizQuestions, ...(base.checkpointQuiz || [])].slice(0, 8),
+      checkpointQuiz: [...extraQuizQuestions, ...(base.checkpointQuiz || [])].slice(0, 10),
       uploadedResources: uploads.resources,
       uploadedEnglishItems: uploads.englishItems,
       uploadedQuestions: uploads.questions
