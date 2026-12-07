@@ -36,17 +36,22 @@ import { EnglishStudioTab } from './components/EnglishStudioTab';
 import { AnalyticsTab } from './components/AnalyticsTab';
 import { AdminPanelTab } from './components/AdminPanelTab';
 
-const TABS = [
+const TOP_TABS = [
   { id: 'videos', groupKey: 'grpLearning', labelKey: 'tabVideos', guideKey: 'guideVideos', icon: Film },
-  { id: 'listening', groupKey: 'grpCore', labelKey: 'tabListening', guideKey: 'guideListening', icon: Headphones },
-  { id: 'reading', groupKey: 'grpCore', labelKey: 'tabReading', guideKey: 'guideReading', icon: BookOpen },
-  { id: 'speaking', groupKey: 'grpCore', labelKey: 'tabSpeaking', guideKey: 'guideSpeaking', icon: Mic },
-  { id: 'writing', groupKey: 'grpCore', labelKey: 'tabWriting', guideKey: 'guideWriting', icon: Pencil },
   { id: 'practice', groupKey: 'grpLearning', labelKey: 'tabPractice', guideKey: 'guidePractice', icon: Target },
   { id: 'games', groupKey: 'grpLearning', labelKey: 'tabGames', guideKey: 'guideGames', icon: Gamepad2 },
   { id: 'quizzes', groupKey: 'grpLearning', labelKey: 'tabQuizzes', guideKey: 'guideQuizzes', icon: Sparkles },
   { id: 'analytics', groupKey: 'grpLearning', labelKey: 'tabAnalytics', guideKey: 'guideAnalytics', icon: BarChart3 }
 ];
+
+const BOTTOM_CORE_TABS = [
+  { id: 'reading', groupKey: 'grpCore', labelKey: 'tabReading', guideKey: 'guideReading', icon: BookOpen },
+  { id: 'writing', groupKey: 'grpCore', labelKey: 'tabWriting', guideKey: 'guideWriting', icon: Pencil },
+  { id: 'listening', groupKey: 'grpCore', labelKey: 'tabListening', guideKey: 'guideListening', icon: Headphones },
+  { id: 'speaking', groupKey: 'grpCore', labelKey: 'tabSpeaking', guideKey: 'guideSpeaking', icon: Mic }
+];
+
+const TABS = [...TOP_TABS, ...BOTTOM_CORE_TABS];
 
 const isAdminPath = () =>
   typeof window !== 'undefined' && window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/admin';
@@ -202,6 +207,7 @@ function AppShell({ uiLang, setUiLang }) {
     setInWorkspace(true);
     setMobileMenuOpen(false);
     if (targetTab) setActiveTab(targetTab);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
 
     const [curRes, prefRes] = await Promise.allSettled([
       api.getGradeCurriculum(cleanGrade),
@@ -304,6 +310,7 @@ function AppShell({ uiLang, setUiLang }) {
     setActiveTab(tabId);
     setInWorkspace(true);
     setMobileMenuOpen(false);
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const allGradeSkills = (curriculum?.topics || []).flatMap((tp) => tp.skills || []);
@@ -488,20 +495,20 @@ function AppShell({ uiLang, setUiLang }) {
           />
         </main>
       ) : (
-        <main className="mx-auto w-full max-w-6xl flex-1 px-3.5 py-4 sm:px-6 sm:py-5 space-y-5">
-          {/* Clean, Simple Kid-Friendly Pill Bar (No Cramped Sidebar!) */}
+        <main className="mx-auto w-full max-w-6xl flex-1 px-3.5 py-4 pb-24 sm:px-6 sm:py-5 sm:pb-28 space-y-5">
+          {/* Top Learning Module Tabs */}
           <nav
             aria-label="English Activities"
             className="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap sm:justify-center rounded-2xl card-elevated p-2.5"
           >
-            {TABS.map((tab) => {
+            {TOP_TABS.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => handleSelectTab(tab.id)}
                   className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-extrabold transition ${
                     active
                       ? 'bg-[#132645] text-white shadow-sm'
@@ -582,6 +589,36 @@ function AppShell({ uiLang, setUiLang }) {
             </SpringTabPanel>
           </div>
         </main>
+      )}
+
+      {/* Fixed Bottom Navigation Dock for Core Skills (Reading, Writing, Listening, Speaking) */}
+      {!isAdminRoute && inWorkspace && (
+        <nav
+          aria-label="Core English Skills"
+          className="fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
+        >
+          <div className="mx-auto grid max-w-2xl grid-cols-4 gap-1.5 px-2.5 py-2 sm:py-2.5">
+            {BOTTOM_CORE_TABS.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => handleSelectTab(tab.id)}
+                  className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-2xl py-2 px-1.5 text-[11px] sm:text-sm font-extrabold transition ${
+                    active
+                      ? 'bg-[#0d7377] text-white shadow-sm'
+                      : 'text-[var(--ink)] hover:bg-[var(--surface-soft)]'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{t(tab.labelKey)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
       )}
 
       {/* Select Class Modal */}

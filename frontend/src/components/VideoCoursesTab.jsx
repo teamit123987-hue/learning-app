@@ -35,6 +35,21 @@ const GRADE_BADGE_COLORS = [
   '#059669', '#ea580c', '#0284c7', '#4f46e5'
 ];
 
+const THUMBNAIL_PALETTES = [
+  'from-amber-600/80 to-[#132645]/90',
+  'from-[#0d7377]/80 to-[#132645]/90',
+  'from-[#8f1d21]/80 to-[#132645]/90',
+  'from-sky-700/80 to-[#132645]/90',
+  'from-emerald-700/80 to-[#132645]/90'
+];
+
+function getStageThumbBackdrop(grade) {
+  const g = Number(grade ?? 4);
+  if (g <= 2) return '/images/stage-oasis.jpg';
+  if (g <= 6) return '/images/stage-harbour.jpg';
+  return '/images/stage-fort.jpg';
+}
+
 export function VideoCoursesTab({
   curriculum,
   gradesOverview,
@@ -269,30 +284,42 @@ export function VideoCoursesTab({
             </div>
 
             <div className="space-y-3">
-              {topic.skills.map((skill) => {
+              {topic.skills.map((skill, sIdx) => {
                 const prog = skillProgress?.[skill.id];
                 const watched = Boolean(prog?.video_completed);
                 const score = prog?.smart_score || 0;
+                const thumbImg = getStageThumbBackdrop(activeGrade);
+                const thumbTint = THUMBNAIL_PALETTES[sIdx % THUMBNAIL_PALETTES.length];
+                const lessonEmoji = skill.example?.visual?.emoji || '📘';
+                const badgeWord = skill.keywords?.[0]?.word || skill.code;
                 return (
                   <div
                     key={skill.id}
                     className="group flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3 transition hover:border-[#0d7377]"
                   >
-                    {/* Thumbnail with centered Play Icon like IXL */}
+                    {/* Rich Illustrated Video Lesson Thumbnail */}
                     <button
                       type="button"
                       onClick={() => handleOpenVideo(skill)}
-                      className="relative flex h-24 w-full sm:w-36 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-[#132645] to-[#0d7377] text-white shadow-sm"
+                      aria-label={`Play ${skill.videoTitle}`}
+                      className="relative flex h-28 w-full sm:h-24 sm:w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-900 text-white shadow-sm"
                     >
-                      <span className="text-xs font-extrabold opacity-80 px-2 text-center">
-                        {skill.code}
+                      <img
+                        src={thumbImg}
+                        alt={skill.videoTitle}
+                        className="absolute inset-0 h-full w-full object-cover object-center group-hover:scale-110 transition-transform duration-500"
+                      />
+                      <div className={`absolute inset-0 bg-gradient-to-tr ${thumbTint}`} />
+                      <span className="absolute top-1.5 left-1.5 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-extrabold backdrop-blur-xs">
+                        {badgeWord}
                       </span>
-                      <span className="absolute inset-0 flex items-center justify-center bg-black/15 group-hover:bg-black/5 transition">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#132645] shadow-md group-hover:scale-110 transition-transform">
-                          <Play className="h-4 w-4 fill-current ml-0.5" />
-                        </span>
+                      <span className="absolute bottom-1.5 left-2 text-2xl drop-shadow">
+                        {lessonEmoji}
                       </span>
-                      <span className="absolute bottom-1.5 right-1.5 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-bold">
+                      <span className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#132645] shadow-md group-hover:scale-110 transition-transform">
+                        <Play className="h-4 w-4 fill-current ml-0.5" />
+                      </span>
+                      <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold">
                         0:{skill.videoDurationSec}
                       </span>
                     </button>
@@ -375,7 +402,15 @@ export function VideoCoursesTab({
                       <FileText className="h-3 w-3" /> Open <ExternalLink className="h-3 w-3" />
                     </a>
                   </div>
-                  {r.resource_type === 'video' && <video controls src={r.file_url} className="w-full max-h-40 rounded-xl bg-black" />}
+                  {r.resource_type === 'video' && (
+                    <video
+                      controls
+                      preload="metadata"
+                      poster={getStageThumbBackdrop(activeGrade)}
+                      src={r.file_url.includes('#') ? r.file_url : `${r.file_url}#t=0.5`}
+                      className="w-full max-h-40 rounded-xl bg-black"
+                    />
+                  )}
                   {r.resource_type === 'image' && <img src={r.file_url} alt={r.title} className="w-full max-h-36 object-cover rounded-xl" />}
                   {r.description && <p className="text-xs text-[var(--muted)]">{r.description}</p>}
                 </div>
@@ -424,6 +459,8 @@ export function VideoCoursesTab({
                     <video
                       ref={videoRef}
                       src={activeVideo.videoUrl}
+                      poster={getStageThumbBackdrop(activeGrade)}
+                      preload="metadata"
                       controls
                       autoPlay
                       playsInline
