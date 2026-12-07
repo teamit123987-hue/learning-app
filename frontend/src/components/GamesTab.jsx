@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { SpringCard, SpringCelebrationBurst } from './SpringPrimitives';
+import { SpringCard, SpringCelebrationBurst, SpringSlideQuestion, SpringTrailList } from './SpringPrimitives';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import {
@@ -73,8 +73,10 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
       <SpringCelebrationBurst triggerKey={burstKey} />
 
       {/* 3 Class-Unique Game Switcher Cards */}
-      <div className="grid gap-3 md:grid-cols-3">
-        {modes.map((m) => {
+      <SpringTrailList
+        items={modes}
+        className="grid gap-3 md:grid-cols-3"
+        renderItem={(m) => {
           const active = activeMode?.id === m.id;
           return (
             <SpringCard
@@ -98,11 +100,12 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
               <p className={`text-xs ${active ? 'text-white/85' : 'text-[var(--muted)]'}`}>{m.desc}</p>
             </SpringCard>
           );
-        })}
-      </div>
+        }}
+      />
 
       {/* Active Playable Game Arena */}
       {activeMode && (
+        <SpringSlideQuestion itemKey={`${activeGrade}-${activeMode.id}`}>
         <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3">
             <div>
@@ -119,6 +122,7 @@ export function GamesTab({ curriculum, activeGrade, audioEnabled, onGameSaved })
 
           {renderBoard()}
         </SpringCard>
+        </SpringSlideQuestion>
       )}
     </div>
   );

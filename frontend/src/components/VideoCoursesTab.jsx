@@ -23,8 +23,11 @@ import {
   SpringButton,
   SpringModal,
   SpringTrailList,
-  SpringProgressBar
+  SpringProgressBar,
+  SpringSlideQuestion,
+  SpringChoiceButton
 } from './SpringPrimitives';
+import { VideoThumbnail, buildUploadedVideoPoster } from './VideoThumbnail';
 import { MathVisuals } from './MathVisuals';
 import { gradeLabel, gradeShort } from '../lib/api';
 import { useI18n } from '../lib/i18n';
@@ -34,21 +37,6 @@ const GRADE_BADGE_COLORS = [
   '#e67e22', '#0d9488', '#00a99d', '#f59e0b', '#e11d48', '#2563eb', '#7c3aed',
   '#059669', '#ea580c', '#0284c7', '#4f46e5'
 ];
-
-const THUMBNAIL_PALETTES = [
-  'from-amber-600/80 to-[#132645]/90',
-  'from-[#0d7377]/80 to-[#132645]/90',
-  'from-[#8f1d21]/80 to-[#132645]/90',
-  'from-sky-700/80 to-[#132645]/90',
-  'from-emerald-700/80 to-[#132645]/90'
-];
-
-function getStageThumbBackdrop(grade) {
-  const g = Number(grade ?? 4);
-  if (g <= 2) return '/images/stage-oasis.jpg';
-  if (g <= 6) return '/images/stage-harbour.jpg';
-  return '/images/stage-fort.jpg';
-}
 
 export function VideoCoursesTab({
   curriculum,
@@ -283,46 +271,25 @@ export function VideoCoursesTab({
               </span>
             </div>
 
-            <div className="space-y-3">
-              {topic.skills.map((skill, sIdx) => {
+            <SpringTrailList
+              items={topic.skills}
+              className="space-y-3"
+              renderItem={(skill, sIdx) => {
                 const prog = skillProgress?.[skill.id];
                 const watched = Boolean(prog?.video_completed);
                 const score = prog?.smart_score || 0;
-                const thumbImg = getStageThumbBackdrop(activeGrade);
-                const thumbTint = THUMBNAIL_PALETTES[sIdx % THUMBNAIL_PALETTES.length];
-                const lessonEmoji = skill.example?.visual?.emoji || '📘';
-                const badgeWord = skill.keywords?.[0]?.word || skill.code;
                 return (
                   <div
                     key={skill.id}
                     className="group flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5 rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3 transition hover:border-[#0d7377]"
                   >
-                    {/* Rich Illustrated Video Lesson Thumbnail */}
-                    <button
-                      type="button"
+                    {/* Unique Title-Matched Illustrated Video Lesson Thumbnail */}
+                    <VideoThumbnail
+                      skill={skill}
+                      index={sIdx}
+                      watched={watched}
                       onClick={() => handleOpenVideo(skill)}
-                      aria-label={`Play ${skill.videoTitle}`}
-                      className="relative flex h-28 w-full sm:h-24 sm:w-40 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-900 text-white shadow-sm"
-                    >
-                      <img
-                        src={thumbImg}
-                        alt={skill.videoTitle}
-                        className="absolute inset-0 h-full w-full object-cover object-center group-hover:scale-110 transition-transform duration-500"
-                      />
-                      <div className={`absolute inset-0 bg-gradient-to-tr ${thumbTint}`} />
-                      <span className="absolute top-1.5 left-1.5 rounded-md bg-black/55 px-1.5 py-0.5 text-[10px] font-extrabold backdrop-blur-xs">
-                        {badgeWord}
-                      </span>
-                      <span className="absolute bottom-1.5 left-2 text-2xl drop-shadow">
-                        {lessonEmoji}
-                      </span>
-                      <span className="relative z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/95 text-[#132645] shadow-md group-hover:scale-110 transition-transform">
-                        <Play className="h-4 w-4 fill-current ml-0.5" />
-                      </span>
-                      <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-bold">
-                        0:{skill.videoDurationSec}
-                      </span>
-                    </button>
+                    />
 
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -369,8 +336,8 @@ export function VideoCoursesTab({
                     </div>
                   </div>
                 );
-              })}
-            </div>
+              }}
+            />
           </SpringCard>
         )}
       />
@@ -384,7 +351,7 @@ export function VideoCoursesTab({
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(curriculum?.uploadedResources || [])
               .filter((r) => r.target_tab === 'videos' || r.target_tab === 'worksheets')
-              .map((r) => (
+              .map((r, rIdx) => (
                 <div key={r.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -406,7 +373,7 @@ export function VideoCoursesTab({
                     <video
                       controls
                       preload="metadata"
-                      poster={getStageThumbBackdrop(activeGrade)}
+                      poster={buildUploadedVideoPoster(r.title, rIdx)}
                       src={r.file_url.includes('#') ? r.file_url : `${r.file_url}#t=0.5`}
                       className="w-full max-h-40 rounded-xl bg-black"
                     />
@@ -459,7 +426,7 @@ export function VideoCoursesTab({
                     <video
                       ref={videoRef}
                       src={activeVideo.videoUrl}
-                      poster={getStageThumbBackdrop(activeGrade)}
+                      poster={buildUploadedVideoPoster(activeVideo.videoTitle, 0)}
                       preload="metadata"
                       controls
                       autoPlay
@@ -488,13 +455,15 @@ export function VideoCoursesTab({
                   </div>
                 )}
 
-                {/* Captions Overlay */}
+                {/* Captions Overlay with Spring Transition */}
                 {showCaptions && currentSubtitle && (
-                  <div className="rounded-xl bg-black/55 px-4 py-2.5 text-center backdrop-blur-xs">
-                    <p className="text-sm font-semibold leading-relaxed text-white">
-                      {currentSubtitle.text}
-                    </p>
-                  </div>
+                  <SpringSlideQuestion itemKey={`${activeVideo.id}-${currentSubtitle.time}`}>
+                    <div className="rounded-xl bg-black/55 px-4 py-2.5 text-center backdrop-blur-xs">
+                      <p className="text-sm font-semibold leading-relaxed text-white">
+                        {currentSubtitle.text}
+                      </p>
+                    </div>
+                  </SpringSlideQuestion>
                 )}
 
                 {/* Interactive Pause Overlay (from learning-app-tau-seven) */}
@@ -520,18 +489,20 @@ export function VideoCoursesTab({
                           const isPicked = checkpointChoice === c;
                           const isRight = c === activeVideo.checkpoint.answer;
                           return (
-                            <button
+                            <SpringChoiceButton
                               key={c}
-                              type="button"
                               onClick={() => handleAnswerCheckpoint(c)}
+                              status={isPicked ? (isRight ? 'correct' : 'wrong') : 'idle'}
                               className={`rounded-xl border px-3.5 py-2 text-left text-xs font-bold transition ${
                                 isPicked && !isRight
                                   ? 'border-rose-400 bg-rose-50 text-rose-700'
+                                  : isPicked && isRight
+                                  ? 'border-emerald-500 bg-emerald-50 text-emerald-800'
                                   : 'border-[var(--border)] bg-[var(--surface-soft)] hover:border-[#0d7377]'
                               }`}
                             >
                               {c}
-                            </button>
+                            </SpringChoiceButton>
                           );
                         })}
                       </div>

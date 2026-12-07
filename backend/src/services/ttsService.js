@@ -6,7 +6,7 @@
 
 let workerPromise = null;
 const audioCache = new Map();
-const MAX_CACHE_ENTRIES = 60;
+const MAX_CACHE_ENTRIES = 250;
 
 async function getEspeakWorker() {
   if (!workerPromise) {

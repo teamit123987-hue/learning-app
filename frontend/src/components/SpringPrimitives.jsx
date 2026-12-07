@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   animated,
@@ -12,7 +12,7 @@ export function SpringNumber({ value, suffix = '', className = '' }) {
   const { num } = useSpring({
     from: { num: 0 },
     to: { num: Number(value) || 0 },
-    config: { mass: 1, tension: 170, friction: 22 }
+    config: { mass: 1, tension: 180, friction: 22 }
   });
   return (
     <animated.span className={className}>
@@ -35,13 +35,13 @@ export function SpringButton({
 
   const style = useSpring({
     transform: disabled
-      ? 'scale(1) translateY(0px)'
+      ? 'scale(1) translate3d(0,0,0)'
       : pressed
-      ? 'scale(0.95) translateY(1px)'
+      ? 'scale(0.93) translate3d(0,1.5px,0)'
       : hovered
-      ? 'scale(1.025) translateY(-1px)'
-      : 'scale(1) translateY(0px)',
-    config: { tension: 420, friction: 20 }
+      ? 'scale(1.03) translate3d(0,-1px,0)'
+      : 'scale(1) translate3d(0,0,0)',
+    config: { tension: 460, friction: 17 }
   });
 
   return (
@@ -59,7 +59,8 @@ export function SpringButton({
       }}
       onPointerDown={() => !disabled && setPressed(true)}
       onPointerUp={() => setPressed(false)}
-      className={className}
+      onPointerCancel={() => setPressed(false)}
+      className={`touch-manipulation ${className}`}
     >
       {children}
     </animated.button>
@@ -68,30 +69,41 @@ export function SpringButton({
 
 export function SpringCard({ children, className = '', onClick, hoverLift = true, delay = 0 }) {
   const [hovered, setHovered] = useState(false);
+  const [pressed, setPressed] = useState(false);
 
   const mount = useSpring({
-    from: { opacity: 0, y: 18, scale: 0.98 },
+    from: { opacity: 0, y: 18, scale: 0.975 },
     to: { opacity: 1, y: 0, scale: 1 },
     delay,
-    config: config.gentle
+    config: { tension: 280, friction: 24 }
   });
 
   const interact = useSpring({
-    transform: hoverLift && hovered ? 'translateY(-4px) scale(1.012)' : 'translateY(0px) scale(1)',
+    transform: pressed
+      ? 'translate3d(0,1px,0) scale(0.98)'
+      : hoverLift && hovered
+      ? 'translate3d(0,-4px,0) scale(1.014)'
+      : 'translate3d(0,0px,0) scale(1)',
     boxShadow:
       hoverLift && hovered
         ? '0 18px 34px -14px rgba(19, 38, 69, 0.22)'
         : '0 8px 22px -12px rgba(19, 38, 69, 0.12)',
-    config: { tension: 320, friction: 22 }
+    config: { tension: 360, friction: 20 }
   });
 
   return (
     <animated.div
       onClick={onClick}
       onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onMouseLeave={() => {
+        setHovered(false);
+        setPressed(false);
+      }}
+      onPointerDown={() => (onClick || hoverLift) && setPressed(true)}
+      onPointerUp={() => setPressed(false)}
+      onPointerCancel={() => setPressed(false)}
       style={{ ...mount, ...interact }}
-      className={className}
+      className={`touch-manipulation ${className}`}
     >
       {children}
     </animated.div>
@@ -101,21 +113,21 @@ export function SpringCard({ children, className = '', onClick, hoverLift = true
 export function SpringTiltCard({ children, className = '', onClick, delay = 0 }) {
   const [{ xys }, api] = useSpring(() => ({
     xys: [0, 0, 1],
-    config: { mass: 1.5, tension: 320, friction: 24 }
+    config: { mass: 1.2, tension: 360, friction: 20 }
   }));
 
   const mount = useSpring({
-    from: { opacity: 0, y: 20 },
-    to: { opacity: 1, y: 0 },
+    from: { opacity: 0, y: 22, scale: 0.97 },
+    to: { opacity: 1, y: 0, scale: 1 },
     delay,
-    config: config.gentle
+    config: { tension: 260, friction: 22 }
   });
 
   const handleMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - rect.left) / rect.width - 0.5;
     const y = (e.clientY - rect.top) / rect.height - 0.5;
-    api.start({ xys: [-y * 8, x * 8, 1.018] });
+    api.start({ xys: [-y * 7, x * 7, 1.02] });
   };
 
   return (
@@ -123,11 +135,14 @@ export function SpringTiltCard({ children, className = '', onClick, delay = 0 })
       onClick={onClick}
       onMouseMove={handleMove}
       onMouseLeave={() => api.start({ xys: [0, 0, 1] })}
+      onPointerDown={() => api.start({ xys: [2, 0, 0.975] })}
+      onPointerUp={() => api.start({ xys: [0, 0, 1] })}
+      onPointerCancel={() => api.start({ xys: [0, 0, 1] })}
       style={{
         ...mount,
         transform: xys.to((rx, ry, s) => `perspective(900px) rotateX(${rx}deg) rotateY(${ry}deg) scale(${s})`)
       }}
-      className={className}
+      className={`touch-manipulation ${className}`}
     >
       {children}
     </animated.div>
@@ -135,26 +150,32 @@ export function SpringTiltCard({ children, className = '', onClick, delay = 0 })
 }
 
 export function SpringModal({ isOpen, onClose, children, maxWidth = 'max-w-lg' }) {
+  const isSmallScreen = typeof window !== 'undefined' && window.innerWidth < 640;
+
   const transitions = useTransition(isOpen, {
-    from: { opacity: 0, scale: 0.9, y: 24 },
+    from: isSmallScreen
+      ? { opacity: 0, scale: 0.98, y: 120 }
+      : { opacity: 0, scale: 0.9, y: 24 },
     enter: { opacity: 1, scale: 1, y: 0 },
-    leave: { opacity: 0, scale: 0.94, y: 12 },
-    config: { tension: 320, friction: 24 }
+    leave: isSmallScreen
+      ? { opacity: 0, scale: 0.98, y: 96 }
+      : { opacity: 0, scale: 0.94, y: 12 },
+    config: { tension: 340, friction: 26 }
   });
 
   const content = transitions((styles, item) =>
     item ? (
       <animated.div
         style={{ opacity: styles.opacity }}
-        className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 bg-slate-900/55 backdrop-blur-xs"
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center overflow-y-auto p-0 sm:p-4 bg-slate-900/55 backdrop-blur-xs"
         onClick={onClose}
       >
         <animated.div
           style={{
             opacity: styles.opacity,
-            transform: styles.scale.to((s) => `scale(${s}) translateY(${styles.y.get()}px)`)
+            transform: styles.scale.to((s) => `translate3d(0, ${styles.y.get()}px, 0) scale(${s})`)
           }}
-          className={`w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded-3xl shadow-2xl my-auto`}
+          className={`w-full ${maxWidth} max-h-[92vh] sm:max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl shadow-2xl sm:my-auto`}
           onClick={(e) => e.stopPropagation()}
         >
           {children}
@@ -167,35 +188,302 @@ export function SpringModal({ isOpen, onClose, children, maxWidth = 'max-w-lg' }
 }
 
 export function SpringTabPanel({ viewKey, children }) {
-  const transitions = useTransition(viewKey, {
-    from: { opacity: 0, transform: 'translate3d(0, 14px, 0) scale(0.992)' },
-    enter: { opacity: 1, transform: 'translate3d(0, 0px, 0) scale(1)' },
-    leave: { opacity: 0, position: 'absolute', width: '100%', transform: 'translate3d(0, -10px, 0) scale(0.992)' },
-    exitBeforeEnter: true,
-    config: { tension: 280, friction: 26 }
+  const slide = useSpring({
+    from: { opacity: 0, y: 16, scale: 0.985 },
+    to: { opacity: 1, y: 0, scale: 1 },
+    reset: true,
+    key: viewKey,
+    config: { tension: 320, friction: 24 }
   });
 
-  return transitions((style, key) => (
-    <animated.div key={key} style={style} className="w-full">
+  return (
+    <animated.div
+      key={viewKey}
+      style={{
+        opacity: slide.opacity,
+        transform: slide.y.to((y) => `translate3d(0, ${y}px, 0) scale(${slide.scale.get()})`)
+      }}
+      className="w-full"
+    >
       {children}
     </animated.div>
-  ));
+  );
+}
+
+export function SpringSlideQuestion({ itemKey, children }) {
+  const slide = useSpring({
+    from: { opacity: 0, x: 24, scale: 0.985 },
+    to: { opacity: 1, x: 0, scale: 1 },
+    reset: true,
+    config: { tension: 340, friction: 25 }
+  });
+
+  return (
+    <animated.div
+      key={itemKey}
+      style={{
+        opacity: slide.opacity,
+        transform: slide.x.to((x) => `translate3d(${x}px, 0, 0) scale(${slide.scale.get()})`)
+      }}
+    >
+      {children}
+    </animated.div>
+  );
+}
+
+function SpringDockItem({ tab, active, label, onSelect, setRef }) {
+  const Icon = tab.icon;
+  const [pressed, setPressed] = useState(false);
+
+  const itemSpring = useSpring({
+    scale: pressed ? 0.88 : active ? 1.04 : 1,
+    iconY: active ? -2 : 0,
+    iconScale: pressed ? 0.9 : active ? 1.18 : 1,
+    config: { tension: 420, friction: 16 }
+  });
+
+  return (
+    <animated.button
+      ref={setRef}
+      type="button"
+      onClick={onSelect}
+      onPointerDown={() => setPressed(true)}
+      onPointerUp={() => setPressed(false)}
+      onPointerLeave={() => setPressed(false)}
+      onPointerCancel={() => setPressed(false)}
+      style={{
+        transform: itemSpring.scale.to((s) => `scale(${s})`)
+      }}
+      className={`touch-manipulation relative z-10 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-2xl py-2 px-1.5 text-[11px] sm:text-sm font-extrabold transition-colors select-none ${
+        active ? 'text-white' : 'text-[var(--ink)] hover:text-[#0d7377]'
+      }`}
+    >
+      <animated.span
+        style={{
+          transform: itemSpring.iconY.to(
+            (y) => `translate3d(0, ${y}px, 0) scale(${itemSpring.iconScale.get()})`
+          )
+        }}
+        className="inline-flex"
+      >
+        <Icon className="h-4 w-4 shrink-0" />
+      </animated.span>
+      <span className="truncate">{label}</span>
+    </animated.button>
+  );
+}
+
+export function SpringBottomDock({ tabs, activeTab, onSelectTab, getLabel, dirKey }) {
+  const containerRef = useRef(null);
+  const btnRefs = useRef([]);
+  const [pillRect, setPillRect] = useState({ left: 0, width: 0, ready: false });
+
+  useEffect(() => {
+    const measure = () => {
+      const idx = tabs.findIndex((t) => t.id === activeTab);
+      const btn = btnRefs.current[idx];
+      if (btn && btn.offsetWidth > 0) {
+        setPillRect({ left: btn.offsetLeft, width: btn.offsetWidth, ready: true });
+      } else {
+        setPillRect((prev) => ({ ...prev, ready: false }));
+      }
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [activeTab, tabs, dirKey]);
+
+  const pillSpring = useSpring({
+    left: pillRect.left,
+    width: pillRect.width,
+    opacity: pillRect.ready ? 1 : 0,
+    config: { tension: 340, friction: 24 }
+  });
+
+  return (
+    <nav
+      aria-label="Core English Skills"
+      className="fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md shadow-[0_-6px_24px_rgba(15,23,42,0.1)]"
+    >
+      <div
+        ref={containerRef}
+        className="relative mx-auto grid max-w-2xl grid-cols-4 gap-1.5 px-2.5 py-2 sm:py-2.5"
+      >
+        {/* Sliding Spring Emerald Pill Backdrop (LTR + RTL safe) */}
+        <animated.div
+          aria-hidden="true"
+          style={{
+            opacity: pillSpring.opacity,
+            width: pillSpring.width,
+            transform: pillSpring.left.to((l) => `translate3d(${l}px, 0, 0)`)
+          }}
+          className="pointer-events-none absolute top-2 bottom-2 left-0 rounded-2xl bg-[#0d7377] shadow-md"
+        />
+
+        {tabs.map((tab, idx) => {
+          const active = activeTab === tab.id;
+          return (
+            <SpringDockItem
+              key={tab.id}
+              tab={tab}
+              active={active}
+              label={getLabel(tab)}
+              onSelect={() => onSelectTab(tab.id)}
+              setRef={(el) => {
+                btnRefs.current[idx] = el;
+              }}
+            />
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+export function SpringModuleTabs({ tabs, activeTab, onSelectTab, getLabel }) {
+  return (
+    <nav
+      aria-label="English Activities"
+      className="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap sm:justify-center rounded-2xl card-elevated p-2.5"
+    >
+      {tabs.map((tab) => {
+        const Icon = tab.icon;
+        const active = activeTab === tab.id;
+        return (
+          <SpringButton
+            key={tab.id}
+            onClick={() => onSelectTab(tab.id)}
+            className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-extrabold transition-colors ${
+              active
+                ? 'bg-[#132645] text-white shadow-sm'
+                : 'text-[var(--ink)] hover:bg-[var(--surface-soft)]'
+            }`}
+          >
+            <Icon className="h-4 w-4 shrink-0" />
+            <span>{getLabel(tab)}</span>
+          </SpringButton>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function SpringChoiceButton({
+  children,
+  onClick,
+  disabled = false,
+  status = 'idle', // 'idle' | 'selected' | 'correct' | 'wrong'
+  className = ''
+}) {
+  const [pressed, setPressed] = useState(false);
+
+  const spring = useSpring({
+    from: { x: 0, scale: 1 },
+    to: async (next) => {
+      if (status === 'wrong') {
+        await next({ x: -7, scale: 0.99, config: { tension: 650, friction: 14 } });
+        await next({ x: 7, scale: 0.99, config: { tension: 650, friction: 14 } });
+        await next({ x: -4, scale: 1, config: { tension: 650, friction: 14 } });
+        await next({ x: 0, scale: 1, config: { tension: 500, friction: 20 } });
+      } else if (status === 'correct') {
+        await next({ x: 0, scale: 1.035, config: { tension: 460, friction: 14 } });
+        await next({ x: 0, scale: 1, config: { tension: 360, friction: 18 } });
+      } else {
+        await next({
+          x: 0,
+          scale: pressed && !disabled ? 0.96 : 1,
+          config: { tension: 440, friction: 18 }
+        });
+      }
+    }
+  });
+
+  return (
+    <animated.button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      onPointerDown={() => !disabled && setPressed(true)}
+      onPointerUp={() => setPressed(false)}
+      onPointerLeave={() => setPressed(false)}
+      onPointerCancel={() => setPressed(false)}
+      style={{
+        transform: spring.x.to((x) => `translate3d(${x}px, 0, 0) scale(${spring.scale.get()})`)
+      }}
+      className={`touch-manipulation ${className}`}
+    >
+      {children}
+    </animated.button>
+  );
+}
+
+export function SpringRecordingPulse({ active = false, children, className = '' }) {
+  const pulse = useSpring({
+    from: { scale: 1 },
+    to: async (next) => {
+      while (active) {
+        await next({ scale: 1.06 });
+        await next({ scale: 1 });
+      }
+    },
+    reset: active,
+    config: { tension: 200, friction: 12 }
+  });
+
+  return (
+    <animated.div
+      style={{
+        transform: active ? pulse.scale.to((s) => `scale(${s})`) : 'scale(1)'
+      }}
+      className={className}
+    >
+      {children}
+    </animated.div>
+  );
+}
+
+export function SpringStarPop({ value, children, className = '' }) {
+  const spring = useSpring({
+    from: { scale: 1.25 },
+    to: { scale: 1 },
+    reset: true,
+    key: Number(value) || 0,
+    config: { tension: 420, friction: 14 }
+  });
+
+  return (
+    <animated.span
+      style={{ transform: spring.scale.to((s) => `scale(${s})`) }}
+      className={`inline-flex items-center ${className}`}
+    >
+      {children}
+    </animated.span>
+  );
 }
 
 export function SpringTrailList({ items, renderItem, className = '' }) {
-  const trail = useTrail(items.length, {
-    from: { opacity: 0, y: 16, scale: 0.97 },
+  const safeItems = items || [];
+  const trail = useTrail(safeItems.length, {
+    from: { opacity: 0, y: 18, scale: 0.97 },
     to: { opacity: 1, y: 0, scale: 1 },
-    config: { tension: 280, friction: 24 }
+    config: { tension: 300, friction: 24 }
   });
 
   return (
     <div className={className}>
-      {trail.map((style, idx) => (
-        <animated.div key={items[idx]?.id || idx} style={style}>
-          {renderItem(items[idx], idx)}
-        </animated.div>
-      ))}
+      {trail.map((style, idx) =>
+        safeItems[idx] ? (
+          <animated.div
+            key={safeItems[idx]?.id || idx}
+            style={{
+              opacity: style.opacity,
+              transform: style.y.to((y) => `translate3d(0, ${y}px, 0) scale(${style.scale.get()})`)
+            }}
+          >
+            {renderItem(safeItems[idx], idx)}
+          </animated.div>
+        ) : null
+      )}
     </div>
   );
 }
@@ -204,7 +492,7 @@ export function SpringProgressBar({ percent = 0, barClass = 'bg-teal-700', heigh
   const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
   const spring = useSpring({
     width: `${clamped}%`,
-    config: { tension: 140, friction: 22 }
+    config: { tension: 160, friction: 22 }
   });
   return (
     <div className={`w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700 ${heightClass}`}>

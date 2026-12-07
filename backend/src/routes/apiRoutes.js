@@ -436,7 +436,7 @@ function sendAudioWithRange(req, res, buffer, contentType) {
   const total = buffer.length;
   res.setHeader('Content-Type', contentType);
   res.setHeader('Accept-Ranges', 'bytes');
-  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=2592000');
 
   const rangeHeader = req.headers.range;
   if (rangeHeader) {

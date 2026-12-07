@@ -12,7 +12,15 @@ import {
   FileText,
   ExternalLink
 } from 'lucide-react';
-import { SpringCard, SpringButton, SpringProgressBar, SpringCelebrationBurst } from './SpringPrimitives';
+import {
+  SpringCard,
+  SpringButton,
+  SpringProgressBar,
+  SpringCelebrationBurst,
+  SpringSlideQuestion,
+  SpringChoiceButton,
+  SpringRecordingPulse
+} from './SpringPrimitives';
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { speakText, stopSpeaking, playChime } from '../lib/speech';
@@ -304,6 +312,7 @@ export function EnglishStudioTab({
 
       {/* Sub-Tab 1: Listening */}
       {subTab === 'listening' && (
+        <SpringSlideQuestion itemKey={`listen-${activeGrade}-${lessonIdx}`}>
         <div className="grid gap-5 md:grid-cols-2">
           <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-5 sm:p-6 text-center space-y-4">
             <div className="flex flex-wrap justify-between items-center gap-2">
@@ -349,9 +358,10 @@ export function EnglishStudioTab({
                 const picked = listenPicked === c;
                 const right = c === activeListen.answer;
                 return (
-                  <SpringButton
+                  <SpringChoiceButton
                     key={c}
                     onClick={() => handleListeningAnswer(c)}
+                    status={picked ? (right ? 'correct' : 'wrong') : 'idle'}
                     className={`w-full rounded-2xl border-2 px-4 py-3 text-left text-sm font-bold flex items-center gap-3 ${
                       picked && right
                         ? 'border-emerald-600 bg-emerald-600 text-white'
@@ -364,7 +374,7 @@ export function EnglishStudioTab({
                       {String.fromCharCode(65 + idx)}
                     </span>
                     <span>{c}</span>
-                  </SpringButton>
+                  </SpringChoiceButton>
                 );
               })}
             </div>
@@ -378,10 +388,12 @@ export function EnglishStudioTab({
             )}
           </SpringCard>
         </div>
+        </SpringSlideQuestion>
       )}
 
       {/* Sub-Tab 2: Reading */}
       {subTab === 'reading' && (
+        <SpringSlideQuestion itemKey={`read-${activeGrade}-${lessonIdx}`}>
         <div className="grid gap-5 lg:grid-cols-12">
           <SpringCard hoverLift={false} className="lg:col-span-7 rounded-3xl card-elevated p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -436,9 +448,10 @@ export function EnglishStudioTab({
                     const picked = readPicked === c;
                     const right = c === activeRead.answer;
                     return (
-                      <SpringButton
+                      <SpringChoiceButton
                         key={c}
                         onClick={() => handleReadingAnswer(c)}
+                        status={picked ? (right ? 'correct' : 'wrong') : 'idle'}
                         className={`w-full rounded-xl border-2 px-3.5 py-2.5 text-left text-xs font-bold ${
                           picked && right
                             ? 'border-emerald-600 bg-emerald-600 text-white'
@@ -448,7 +461,7 @@ export function EnglishStudioTab({
                         }`}
                       >
                         {c}
-                      </SpringButton>
+                      </SpringChoiceButton>
                     );
                   })}
                 </div>
@@ -493,10 +506,12 @@ export function EnglishStudioTab({
             )}
           </SpringCard>
         </div>
+        </SpringSlideQuestion>
       )}
 
       {/* Sub-Tab 3: Speaking (Live Microphone Coach!) */}
       {subTab === 'speaking' && (
+        <SpringSlideQuestion itemKey={`speak-${activeGrade}-${lessonIdx}`}>
         <div className="grid gap-5 lg:grid-cols-12">
           <SpringCard hoverLift={false} className="lg:col-span-7 rounded-3xl card-elevated p-5 sm:p-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -523,15 +538,17 @@ export function EnglishStudioTab({
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <SpringButton
-                onClick={handleStartSpeechMic}
-                className={`inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-extrabold text-white shadow-md ${
-                  isRecording ? 'bg-rose-600 animate-pulse' : 'bg-[#0d7377] hover:bg-[#0b5c60]'
-                }`}
-              >
-                {isRecording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-                <span>{isRecording ? t('stopMicCoach') : t('startMicCoach')}</span>
-              </SpringButton>
+              <SpringRecordingPulse active={isRecording}>
+                <SpringButton
+                  onClick={handleStartSpeechMic}
+                  className={`inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-extrabold text-white shadow-md ${
+                    isRecording ? 'bg-rose-600' : 'bg-[#0d7377] hover:bg-[#0b5c60]'
+                  }`}
+                >
+                  {isRecording ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  <span>{isRecording ? t('stopMicCoach') : t('startMicCoach')}</span>
+                </SpringButton>
+              </SpringRecordingPulse>
 
               <SpringButton
                 onClick={handleCompleteSpeaking}
@@ -575,10 +592,12 @@ export function EnglishStudioTab({
             )}
           </SpringCard>
         </div>
+        </SpringSlideQuestion>
       )}
 
       {/* Sub-Tab 4: Word Tiles & Writing */}
       {subTab === 'writing' && (
+        <SpringSlideQuestion itemKey={`write-${activeGrade}-${lessonIdx}`}>
         <div className="grid gap-5 lg:grid-cols-12">
           <SpringCard hoverLift={false} className="lg:col-span-6 rounded-3xl card-elevated p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between">
@@ -703,6 +722,7 @@ export function EnglishStudioTab({
             )}
           </SpringCard>
         </div>
+        </SpringSlideQuestion>
       )}
 
       {/* Teacher Uploaded Custom L-R-S-W Activities & Live Storage Media for this Sub-Tab */}

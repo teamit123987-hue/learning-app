@@ -24,7 +24,10 @@ import { speakText, playChime, attachAudioUnlockListeners } from './lib/speech';
 import {
   SpringButton,
   SpringTabPanel,
-  SpringNumber
+  SpringNumber,
+  SpringBottomDock,
+  SpringModuleTabs,
+  SpringStarPop
 } from './components/SpringPrimitives';
 import { SelectClassModal } from './components/SelectClassModal';
 import { LandingHome } from './components/LandingHome';
@@ -451,8 +454,10 @@ function AppShell({ uiLang, setUiLang }) {
               onClick={() => handleSelectTab('analytics')}
               className="hidden sm:inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-900/40 px-2.5 py-1.5 text-xs font-extrabold text-amber-800 dark:text-amber-200"
             >
-              <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
-              <SpringNumber value={profile.total_stars || 0} />
+              <SpringStarPop value={profile.total_stars || 0} className="gap-1">
+                <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                <SpringNumber value={profile.total_stars || 0} />
+              </SpringStarPop>
             </SpringButton>
 
             <SpringButton
@@ -496,31 +501,13 @@ function AppShell({ uiLang, setUiLang }) {
         </main>
       ) : (
         <main className="mx-auto w-full max-w-6xl flex-1 px-3.5 py-4 pb-24 sm:px-6 sm:py-5 sm:pb-28 space-y-5">
-          {/* Top Learning Module Tabs */}
-          <nav
-            aria-label="English Activities"
-            className="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap sm:justify-center rounded-2xl card-elevated p-2.5"
-          >
-            {TOP_TABS.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => handleSelectTab(tab.id)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-extrabold transition ${
-                    active
-                      ? 'bg-[#132645] text-white shadow-sm'
-                      : 'text-[var(--ink)] hover:bg-[var(--surface-soft)]'
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{t(tab.labelKey)}</span>
-                </button>
-              );
-            })}
-          </nav>
+          {/* Top Learning Module Tabs with React-Spring Bounce */}
+          <SpringModuleTabs
+            tabs={TOP_TABS}
+            activeTab={activeTab}
+            onSelectTab={handleSelectTab}
+            getLabel={(tab) => t(tab.labelKey)}
+          />
 
           {/* Active Activity View */}
           <div className="relative">
@@ -591,34 +578,15 @@ function AppShell({ uiLang, setUiLang }) {
         </main>
       )}
 
-      {/* Fixed Bottom Navigation Dock for Core Skills (Reading, Writing, Listening, Speaking) */}
+      {/* Fixed Bottom Navigation Dock for Core Skills (Reading, Writing, Listening, Speaking) with Sliding Spring Pill */}
       {!isAdminRoute && inWorkspace && (
-        <nav
-          aria-label="Core English Skills"
-          className="fixed bottom-0 inset-x-0 z-30 border-t border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md shadow-[0_-4px_20px_rgba(15,23,42,0.08)]"
-        >
-          <div className="mx-auto grid max-w-2xl grid-cols-4 gap-1.5 px-2.5 py-2 sm:py-2.5">
-            {BOTTOM_CORE_TABS.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => handleSelectTab(tab.id)}
-                  className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-2xl py-2 px-1.5 text-[11px] sm:text-sm font-extrabold transition ${
-                    active
-                      ? 'bg-[#0d7377] text-white shadow-sm'
-                      : 'text-[var(--ink)] hover:bg-[var(--surface-soft)]'
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{t(tab.labelKey)}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+        <SpringBottomDock
+          tabs={BOTTOM_CORE_TABS}
+          activeTab={activeTab}
+          onSelectTab={handleSelectTab}
+          getLabel={(tab) => t(tab.labelKey)}
+          dirKey={isAr ? 'rtl' : 'ltr'}
+        />
       )}
 
       {/* Select Class Modal */}

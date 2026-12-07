@@ -231,13 +231,15 @@ export function LandingHome({
       </div>
 
       {/* Bottom 4 Feature Quick-Jump Cards */}
-      <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-        {[
-          { tab: 'videos', icon: Film, title: t('bottomVideos'), desc: t('bottomVideosSub'), color: 'bg-[#132645]' },
-          { tab: 'reading', icon: BookOpen, title: t('bottomReadListen'), desc: t('bottomReadListenSub'), color: 'bg-[#1a5e56]' },
-          { tab: 'speaking', icon: Mic, title: t('bottomSpeakWrite'), desc: t('bottomSpeakWriteSub'), color: 'bg-[#8f1d21]' },
-          { tab: 'analytics', icon: Award, title: t('bottomReport'), desc: `${tShortGrade(activeGrade)} • ${t('bottomReportSub')}`, color: 'bg-[#b8862b]' }
-        ].map((item) => {
+      <SpringTrailList
+        items={[
+          { id: 'v', tab: 'videos', icon: Film, title: t('bottomVideos'), desc: t('bottomVideosSub'), color: 'bg-[#132645]' },
+          { id: 'r', tab: 'reading', icon: BookOpen, title: t('bottomReadListen'), desc: t('bottomReadListenSub'), color: 'bg-[#1a5e56]' },
+          { id: 's', tab: 'speaking', icon: Mic, title: t('bottomSpeakWrite'), desc: t('bottomSpeakWriteSub'), color: 'bg-[#8f1d21]' },
+          { id: 'a', tab: 'analytics', icon: Award, title: t('bottomReport'), desc: `${tShortGrade(activeGrade)} • ${t('bottomReportSub')}`, color: 'bg-[#b8862b]' }
+        ]}
+        className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+        renderItem={(item) => {
           const Icon = item.icon;
           return (
             <SpringCard
@@ -255,8 +257,8 @@ export function LandingHome({
               <ArrowRight className={`h-4 w-4 text-[var(--muted)] ${isAr ? 'rotate-180' : ''}`} />
             </SpringCard>
           );
-        })}
-      </div>
+        }}
+      />
     </div>
   );
 }

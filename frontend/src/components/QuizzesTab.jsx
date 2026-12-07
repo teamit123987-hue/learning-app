@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Volume2, Lightbulb, ArrowRight, RotateCcw, Award } from 'lucide-react';
-import { SpringCard, SpringButton, SpringCelebrationBurst } from './SpringPrimitives';
+import { SpringCard, SpringButton, SpringCelebrationBurst, SpringSlideQuestion, SpringChoiceButton } from './SpringPrimitives';
 import { MathVisuals } from './MathVisuals';
 import { api, gradeLabel } from '../lib/api';
 import { speakText, playChime } from '../lib/speech';
@@ -113,6 +113,7 @@ export function QuizzesTab({ curriculum, activeGrade, audioEnabled, onQuizSaved 
       </SpringCard>
 
       {q && (
+        <SpringSlideQuestion itemKey={`${activeGrade}-q-${idx}`}>
         <SpringCard hoverLift={false} className="rounded-3xl card-elevated p-6 sm:p-7 space-y-5">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -143,7 +144,7 @@ export function QuizzesTab({ curriculum, activeGrade, audioEnabled, onQuizSaved 
               return (
                 <div
                   key={c}
-                  className={`flex items-center justify-between gap-3 rounded-2xl border-2 px-4 py-3 transition ${
+                  className={`flex items-center justify-between gap-2 rounded-2xl border-2 px-3 py-2 transition ${
                     isSuccess
                       ? 'border-emerald-600 bg-[#0d7377] text-white shadow-md'
                       : isDimmed
@@ -151,11 +152,11 @@ export function QuizzesTab({ curriculum, activeGrade, audioEnabled, onQuizSaved 
                       : 'border-[var(--border)] bg-[var(--surface-soft)] hover:border-[#0d7377]'
                   }`}
                 >
-                  <button
-                    type="button"
+                  <SpringChoiceButton
                     disabled={solvedCurrent || isDimmed}
+                    status={isSuccess ? 'correct' : isDimmed ? 'wrong' : 'idle'}
                     onClick={() => handleChoose(c)}
-                    className="flex flex-1 items-center gap-3 text-left"
+                    className="flex flex-1 items-center gap-3 py-1 px-1 text-left"
                   >
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold ${
@@ -165,7 +166,7 @@ export function QuizzesTab({ curriculum, activeGrade, audioEnabled, onQuizSaved 
                       {letter}
                     </span>
                     <span className="text-sm sm:text-base font-bold">{c}</span>
-                  </button>
+                  </SpringChoiceButton>
                   <button
                     type="button"
                     onClick={() => speakText(c, { enabled: audioEnabled })}
@@ -215,6 +216,7 @@ export function QuizzesTab({ curriculum, activeGrade, audioEnabled, onQuizSaved 
             </div>
           )}
         </SpringCard>
+        </SpringSlideQuestion>
       )}
     </div>
   );

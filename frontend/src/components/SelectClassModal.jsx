@@ -64,9 +64,8 @@ export function SelectClassModal({ isOpen, onClose, gradesOverview, currentGrade
               {(gradesOverview || []).map((g) => {
                 const active = selected === g.grade;
                 return (
-                  <button
+                  <SpringButton
                     key={g.grade}
-                    type="button"
                     onClick={() => setSelected(g.grade)}
                     className={`flex items-center justify-center gap-1.5 rounded-xl border px-2 py-2 text-xs font-bold transition ${
                       active
@@ -76,7 +75,7 @@ export function SelectClassModal({ isOpen, onClose, gradesOverview, currentGrade
                   >
                     <span>{g.emoji}</span>
                     <span>{tShortGrade(g.grade)}</span>
-                  </button>
+                  </SpringButton>
                 );
               })}
             </div>

@@ -16,7 +16,9 @@ import {
   SpringButton,
   SpringMasteryRing,
   SpringNumber,
-  SpringCelebrationBurst
+  SpringCelebrationBurst,
+  SpringSlideQuestion,
+  SpringChoiceButton
 } from './SpringPrimitives';
 import { MathVisuals } from './MathVisuals';
 import { api } from '../lib/api';
@@ -318,6 +320,7 @@ export function PracticeTab({
               </div>
             ) : currentQuestion ? (
               /* ACTIVE PRACTICE QUESTION VIEW */
+              <SpringSlideQuestion itemKey={`${activeSkill?.id}-${questionIndex}`}>
               <form onSubmit={handleSubmitAnswer} className="space-y-5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
@@ -404,10 +407,17 @@ export function PracticeTab({
                     {(currentQuestion.choices || []).map((choice, idx) => {
                       const picked = selectedChoice === choice;
                       const letter = String.fromCharCode(65 + idx);
+                      const status =
+                        feedback && picked
+                          ? feedback.isCorrect
+                            ? 'correct'
+                            : 'wrong'
+                          : 'idle';
                       return (
-                        <SpringButton
+                        <SpringChoiceButton
                           key={choice}
                           disabled={Boolean(feedback)}
+                          status={status}
                           onClick={() => setSelectedChoice(choice)}
                           className={`flex items-center gap-3 rounded-2xl border-2 px-4 py-3.5 text-left transition ${
                             picked
@@ -423,7 +433,7 @@ export function PracticeTab({
                             {letter}
                           </span>
                           <span className="text-sm sm:text-base font-bold">{choice}</span>
-                        </SpringButton>
+                        </SpringChoiceButton>
                       );
                     })}
                   </div>
@@ -498,6 +508,7 @@ export function PracticeTab({
                   </div>
                 )}
               </form>
+              </SpringSlideQuestion>
             ) : (
               <p className="py-12 text-center text-sm font-bold text-[var(--muted)]">
                 Loading English practice questions...
