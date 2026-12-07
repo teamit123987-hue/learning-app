@@ -108,7 +108,6 @@ export function VideoCoursesTab({
     }
     if (currentIdx !== lastSpokenIdxRef.current) {
       lastSpokenIdxRef.current = currentIdx;
-      if (currentIdx > 0) playChime('step', audioEnabled);
       speakText(steps[currentIdx]?.text || '', { rate: speed, enabled: audioEnabled });
     }
   }, [activeVideo, isPlaying, currentTime, speed, audioEnabled]);
@@ -123,7 +122,6 @@ export function VideoCoursesTab({
 
   const handleOpenVideo = (skill) => {
     unlockAudio();
-    playChime('step', audioEnabled);
     setActiveVideo(skill);
     setCurrentTime(0);
     setIsPlaying(true);

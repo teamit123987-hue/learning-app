@@ -48,8 +48,8 @@ function smoothAndPadSpeechPcm(chunks, sampleRate = 22050) {
   }
   if (rawLen > 0) mean /= rawLen;
 
-  // 1-pole low-pass at ~5800 Hz softens shrill metallic artifacts while keeping /s/ and /t/ crisp
-  const rc = 1 / (2 * Math.PI * 5800);
+  // Gentle 7.2 kHz rolloff preserves consonant clarity (/s/, /t/, /f/) while softening hiss
+  const rc = 1 / (2 * Math.PI * 7200);
   const dt = 1 / sampleRate;
   const alpha = dt / (rc + dt);
 
@@ -221,7 +221,7 @@ export async function synthesizeFreeSpeechWav(text, { lang = 'en-GB', rate = 1.0
   const hasArabic = /[\u0600-\u06FF]/.test(cleanText) || String(lang).toLowerCase().startsWith('ar');
   const voiceCode = hasArabic ? 'ar' : 'en';
   const clampedRate = Math.max(0.65, Math.min(1.5, Number(rate) || 1.0));
-  const wpm = Math.round(130 * clampedRate);
+  const wpm = Math.round(146 * clampedRate);
 
   const cacheKey = `espeak|${voiceCode}|${wpm}|${cleanText}`;
   if (audioCache.has(cacheKey)) {
@@ -229,14 +229,14 @@ export async function synthesizeFreeSpeechWav(text, { lang = 'en-GB', rate = 1.0
   }
 
   const worker = await getEspeakWorker();
-  // gender=2 (softer teacher voice), variant=2 (smoother formant profile)
+  // gender=2 (softer teacher voice), variant=2 (clearer formant balance)
   const vRes = worker.set_voice('', voiceCode, 2, 0, 2);
   if (vRes !== 0) {
     worker.set_voice('', voiceCode);
   }
   if (typeof worker.set_rate === 'function') worker.set_rate(wpm);
-  if (typeof worker.set_pitch === 'function') worker.set_pitch(54);
-  if (typeof worker.set_range === 'function') worker.set_range(62);
+  if (typeof worker.set_pitch === 'function') worker.set_pitch(48);
+  if (typeof worker.set_range === 'function') worker.set_range(64);
   if (typeof worker.set_volume === 'function') worker.set_volume(100);
 
   const chunks = [];

@@ -64,7 +64,7 @@ export function LandingHome({
       {/* Hero Academy Card with Real IPS School Campus Photo on Right Half */}
       <SpringCard hoverLift={false} className="overflow-hidden rounded-3xl border border-[var(--border)] bg-[#132645] text-white shadow-xl">
         <div className="grid grid-cols-1 md:grid-cols-12 w-full">
-          <div className="min-w-0 flex flex-col justify-between p-5 sm:p-8 lg:p-9 md:col-span-6">
+          <div className="order-2 md:order-1 min-w-0 flex flex-col justify-between p-5 sm:p-8 lg:p-9 md:col-span-6">
             <div>
               <div className="flex items-center gap-3 mb-2">
                 <img
@@ -120,8 +120,8 @@ export function LandingHome({
             </div>
           </div>
 
-          {/* Right Half: Uploaded Real IPS School Building Photo (matching Picture 2) */}
-          <div className="min-w-0 w-full relative md:col-span-6 h-56 sm:h-72 md:h-auto md:min-h-[340px] overflow-hidden bg-slate-900">
+          {/* School Building Photo: Top on Mobile, Right Half on Desktop */}
+          <div className="order-1 md:order-2 min-w-0 w-full relative md:col-span-6 h-56 sm:h-72 md:h-auto md:min-h-[340px] overflow-hidden bg-slate-900">
             <img
               src="/images/school-campus.jpg"
               alt="Rowad Al-Ilm Al-Dowaliyah International Pioneers School Campus"

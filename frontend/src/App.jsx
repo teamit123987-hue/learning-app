@@ -410,7 +410,7 @@ function AppShell({ uiLang, setUiLang }) {
                 alt="International Pioneers School"
                 className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-full bg-white p-0.5 object-contain shadow-xs border border-amber-400/50"
               />
-              <p className="font-serif-display text-sm sm:text-base font-extrabold truncate">
+              <p className={`font-serif-display text-sm sm:text-base font-extrabold truncate ${inWorkspace ? 'hidden sm:block' : ''}`}>
                 {inWorkspace ? tGrade(activeGrade) : t('schoolName')}
               </p>
             </button>

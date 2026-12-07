@@ -224,13 +224,33 @@ function pickBestVoice(targetLang) {
   const voices = loadVoices();
   if (!voices.length) return null;
   const shortLang = targetLang.split('-')[0].toLowerCase();
-  const exact = voices.find((v) => v.lang?.toLowerCase() === targetLang.toLowerCase());
-  if (exact) return exact;
-  const localMatch = voices.find(
-    (v) => v.lang?.toLowerCase().startsWith(shortLang) && v.localService
-  );
-  if (localMatch) return localMatch;
-  return voices.find((v) => v.lang?.toLowerCase().startsWith(shortLang)) || voices[0];
+
+  const scoreVoice = (v) => {
+    const vLang = (v.lang || '').toLowerCase();
+    const vName = (v.name || '').toLowerCase();
+    if (!vLang.startsWith(shortLang)) return -100;
+
+    let score = 0;
+    if (vLang === targetLang.toLowerCase()) score += 30;
+    else if (vLang.startsWith(shortLang)) score += 15;
+
+    // Prefer studio / online neural voices over older local metallic engines
+    if (/natural|neural|online/i.test(vName)) score += 120;
+    else if (/google/i.test(vName)) score += 80;
+    else if (/samantha|karen|serena|daniel|moira|aria|ava|sonia|siri|enhanced|premium/i.test(vName)) score += 50;
+
+    // Penalize legacy flat desktop voices when better ones exist
+    if (/espeak|david|mark|zira|hazel|george|susan/i.test(vName) && !/online|natural/i.test(vName)) {
+      score -= 20;
+    }
+    return score;
+  };
+
+  const ranked = [...voices]
+    .filter((v) => (v.lang || '').toLowerCase().startsWith(shortLang))
+    .sort((a, b) => scoreVoice(b) - scoreVoice(a));
+
+  return ranked[0] || voices[0];
 }
 
 function clearTimers() {
@@ -380,8 +400,9 @@ export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}
     // Continue to next engine
   }
 
-  // 2. If a human neural TTS provider is configured on server, OR inside Median/Android WebView / 0 voices:
-  // stream WAV/MP3 speech directly from /api/tts into HTML5 <audio>!
+  // 2. If a true studio neural cloud provider (Gemini/ElevenLabs/OpenAI/Google Cloud) is configured on the server,
+  // stream human audio directly via /api/tts. Otherwise prefer Google/Natural OS speechSynthesis first
+  // (with automatic 650ms watchdog failover to /api/tts if an Android WebView produces silence!).
   const voices = loadVoices();
   const hasHumanNeuralOnServer =
     cloudTtsProvider === 'gemini' ||
@@ -390,7 +411,6 @@ export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}
     cloudTtsProvider === 'google';
   const useServerDirectly =
     hasHumanNeuralOnServer ||
-    isMedianWebView() ||
     !('speechSynthesis' in window) ||
     voices.length === 0;
 
@@ -415,7 +435,7 @@ export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}
         const utter = new SpeechSynthesisUtterance(cleanText);
         utter.lang = resolvedLang;
         utter.rate = Math.max(0.5, Math.min(2.0, Number(rate) || 1.0));
-        utter.pitch = 1.04;
+        utter.pitch = 1.0;
         utter.volume = 1.0;
 
         const chosenVoice = pickBestVoice(resolvedLang);
@@ -433,7 +453,7 @@ export function speakText(text, { rate = 1.0, enabled = true, lang, onEnd } = {}
             } catch {}
             playViaServerTts(cleanText, resolvedLang, rate, onEnd);
           }
-        }, 650);
+        }, isMedianWebView() ? 450 : 650);
 
         const finish = () => {
           clearTimeout(watchdog);
