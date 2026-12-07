@@ -254,7 +254,7 @@ function SpringDockItem({ tab, active, label, onSelect, setRef }) {
       style={{
         transform: itemSpring.scale.to((s) => `scale(${s})`)
       }}
-      className={`touch-manipulation relative z-10 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-2xl py-2 px-1.5 text-[11px] sm:text-sm font-extrabold transition-colors select-none ${
+      className={`touch-manipulation min-w-0 w-full relative z-10 flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-2xl py-2 px-1 text-[11px] sm:text-sm font-extrabold transition-colors select-none ${
         active ? 'text-white' : 'text-[var(--ink)] hover:text-[#0d7377]'
       }`}
     >
@@ -268,7 +268,7 @@ function SpringDockItem({ tab, active, label, onSelect, setRef }) {
       >
         <Icon className="h-4 w-4 shrink-0" />
       </animated.span>
-      <span className="truncate">{label}</span>
+      <span className="max-w-full truncate">{label}</span>
     </animated.button>
   );
 }
@@ -355,23 +355,31 @@ export function SpringModuleTabs({ tabs, activeTab, onSelectTab, getLabel }) {
   return (
     <nav
       aria-label="English Activities"
-      className="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap sm:justify-center rounded-2xl card-elevated p-2.5"
+      className="grid grid-cols-6 gap-1.5 sm:flex sm:flex-wrap sm:items-center sm:justify-center sm:gap-2 rounded-2xl card-elevated p-2 sm:p-2.5"
     >
-      {tabs.map((tab) => {
+      {tabs.map((tab, idx) => {
         const Icon = tab.icon;
         const active = activeTab === tab.id;
+        const mobileSpan =
+          tabs.length === 5
+            ? idx < 3
+              ? 'col-span-2'
+              : 'col-span-3'
+            : tabs.length === 4
+            ? 'col-span-3'
+            : 'col-span-2';
         return (
           <SpringButton
             key={tab.id}
             onClick={() => onSelectTab(tab.id)}
-            className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-extrabold transition-colors ${
+            className={`${mobileSpan} min-w-0 w-full sm:w-auto inline-flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-xl px-1.5 py-2 sm:px-3.5 sm:py-2.5 text-[11px] sm:text-sm font-extrabold leading-tight text-center transition-colors ${
               active
-                ? 'bg-[#132645] text-white shadow-sm'
-                : 'text-[var(--ink)] hover:bg-[var(--surface-soft)]'
+                ? 'bg-[#132645] dark:bg-[#0d7377] text-white shadow-sm'
+                : 'text-[var(--ink)] bg-[var(--surface-soft)]/80 sm:bg-transparent hover:bg-[var(--surface-soft)]'
             }`}
           >
             <Icon className="h-4 w-4 shrink-0" />
-            <span>{getLabel(tab)}</span>
+            <span className="max-w-full break-words">{getLabel(tab)}</span>
           </SpringButton>
         );
       })}

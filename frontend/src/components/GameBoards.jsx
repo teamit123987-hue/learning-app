@@ -379,7 +379,7 @@ export function WordTrainGame({ spec, audioEnabled, onWin }) {
   if (!cur) return null;
 
   return (
-    <div className="rounded-3xl bg-gradient-to-b from-amber-50 to-sky-50 dark:from-slate-800 dark:to-slate-900 p-5 sm:p-6 space-y-5 border border-[var(--border)]">
+    <div className="overflow-hidden rounded-3xl bg-gradient-to-b from-amber-50 to-sky-50 dark:from-slate-800 dark:to-slate-900 p-5 sm:p-6 space-y-5 border border-[var(--border)]">
       <div className="flex items-center justify-between">
         <span className="text-xs font-extrabold text-[#132645] dark:text-amber-300">
           Word {idx + 1} of {words.length}

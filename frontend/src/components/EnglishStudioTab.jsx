@@ -414,7 +414,7 @@ export function EnglishStudioTab({
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#0d7377]">{tGrade(activeGrade)}</p>
                 <h3 className="font-serif-display text-xl sm:text-2xl font-bold">{activeRead.title}</h3>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <SpringButton
                   onClick={() => speakText((activeRead.sentences || []).join(' '), { rate: activeGrade <= 0 ? 0.85 : 1.0, enabled: audioEnabled })}
                   className="rounded-xl bg-[#132645] px-4 py-2 text-xs font-bold text-white flex items-center gap-1.5"

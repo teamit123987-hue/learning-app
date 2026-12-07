@@ -398,12 +398,12 @@ function AppShell({ uiLang, setUiLang }) {
     <div className="min-h-screen bg-[var(--canvas)] text-[var(--ink)] flex flex-col">
       {/* Ultra-Clean Responsive Top Header */}
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-1.5 sm:gap-2 px-2.5 py-2 sm:px-6 sm:py-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
             {inWorkspace && (
               <SpringButton
                 onClick={() => setInWorkspace(false)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3 py-2 text-xs font-extrabold hover:border-[#0d7377]"
+                className="inline-flex shrink-0 items-center gap-1 sm:gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold hover:border-[#0d7377]"
               >
                 <ArrowLeft className={`h-3.5 w-3.5 ${isAr ? 'rotate-180' : ''}`} />
                 <span>{t('homeBtn')}</span>
@@ -413,12 +413,12 @@ function AppShell({ uiLang, setUiLang }) {
             <button
               type="button"
               onClick={() => setInWorkspace(false)}
-              className={`flex items-center gap-2 min-w-0 ${isAr ? 'text-right' : 'text-left'}`}
+              className={`flex items-center gap-1.5 sm:gap-2 min-w-0 ${isAr ? 'text-right' : 'text-left'}`}
             >
               <img
                 src="/images/ips-logo.png"
                 alt="International Pioneers School"
-                className="h-9 w-9 sm:h-10 sm:w-10 shrink-0 rounded-full bg-white p-0.5 object-contain shadow-xs border border-amber-400/50"
+                className="h-8 w-8 sm:h-10 sm:w-10 shrink-0 rounded-full bg-white p-0.5 object-contain shadow-xs border border-amber-400/50"
               />
               <p className={`font-serif-display text-sm sm:text-base font-extrabold truncate ${inWorkspace ? 'hidden sm:block' : ''}`}>
                 {inWorkspace ? tGrade(activeGrade) : t('schoolName')}
@@ -427,12 +427,12 @@ function AppShell({ uiLang, setUiLang }) {
           </div>
 
           {/* Simple Essential Controls Only */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <SpringButton
               onClick={() => setSelectClassOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#8f1d21] px-3 sm:px-3.5 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[#731518]"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-[#8f1d21] px-2 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold text-white shadow-xs hover:bg-[#731518]"
             >
-              <GraduationCap className="h-3.5 w-3.5" />
+              <GraduationCap className="h-3.5 w-3.5 shrink-0" />
               <span>{tShortGrade(activeGrade)}</span>
             </SpringButton>
 
@@ -440,7 +440,7 @@ function AppShell({ uiLang, setUiLang }) {
               onClick={toggleLanguage}
               title="Switch English / Arabic UI"
               aria-label="Switch Language"
-              className={`inline-flex items-center gap-1 rounded-full border px-2.5 sm:px-3 py-2 text-xs font-extrabold ${
+              className={`inline-flex items-center gap-1 rounded-full border px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold ${
                 isAr
                   ? 'border-[#0d7377] bg-[#0d7377] text-white'
                   : 'border-[var(--border)] bg-[var(--surface-soft)] hover:border-[#0d7377]'
@@ -467,7 +467,7 @@ function AppShell({ uiLang, setUiLang }) {
                 if (nextAudio) playChime('step', true);
               }}
               aria-label="Toggle voice audio"
-              className={`flex h-9 w-9 items-center justify-center rounded-full border ${
+              className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border ${
                 audioEnabled
                   ? 'border-teal-300 bg-teal-50 dark:bg-teal-900/40 text-[#0d7377] dark:text-teal-200'
                   : 'border-[var(--border)] text-[var(--muted)]'
@@ -479,7 +479,7 @@ function AppShell({ uiLang, setUiLang }) {
             <SpringButton
               onClick={() => togglePref('theme_mode', darkTheme ? 'light' : 'dark')}
               aria-label="Toggle dark mode"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-[#132645] text-white"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-[#132645] text-white"
             >
               {darkTheme ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4" />}
             </SpringButton>
