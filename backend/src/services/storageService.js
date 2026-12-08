@@ -76,6 +76,9 @@ function computeUnlockedAwards(profile, skillProgressMap, quizAttempts) {
   const totalStars = profile.total_stars || 0;
   const scores = Object.values(skillProgressMap || {});
 
+  if (totalStars > 0 || scores.length > 0 || (quizAttempts || []).length > 0) {
+    newAwards.push({ award_code: 'first_steps', title: 'IPS Explorer' });
+  }
   if (totalStars >= 10) newAwards.push({ award_code: 'stars_10', title: '10 Golden Stars Club' });
   if (totalStars >= 20) newAwards.push({ award_code: 'stars_20', title: '20 Golden Stars Champion' });
   if (scores.some((s) => s.smart_score >= 80)) {
@@ -205,11 +208,9 @@ export async function getStudentState(studentId = DEFAULT_STUDENT_ID) {
     activityChecks[row.activity_key] = true;
   }
 
-  const rawAwards = awardsRes.data || [];
-  const legacyExplorer = rawAwards.find(
-    (aw) => aw.award_code === 'first_steps' && aw.title !== 'IPS Explorer'
-  );
-  if (legacyExplorer) {
+  const rawAwards = [...(awardsRes.data || [])];
+  const existingFirstSteps = rawAwards.find((aw) => aw.award_code === 'first_steps');
+  if (!existingFirstSteps || existingFirstSteps.title !== 'IPS Explorer') {
     try {
       await supabase
         .from('earned_awards')
@@ -219,6 +220,13 @@ export async function getStudentState(studentId = DEFAULT_STUDENT_ID) {
         );
     } catch {
       // Ignore transient award migration errors
+    }
+    if (!existingFirstSteps) {
+      rawAwards.unshift({
+        award_code: 'first_steps',
+        title: 'IPS Explorer',
+        unlocked_at: new Date().toISOString()
+      });
     }
   }
 
