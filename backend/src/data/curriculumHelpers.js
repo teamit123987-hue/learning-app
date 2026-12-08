@@ -177,10 +177,10 @@ const GENERATORS = {
       id: `${skill.id}-dyn-${i}`,
       type: 'choice',
       prompt: `Which picture starts with "${c.letter}"?`,
-      visual: { kind: 'englishCard', badge: `LETTER ${c.letter}`, word: c.letter, emoji: '🔤', hint: `Sound ${c.sound}` },
+      visual: { kind: 'englishCard', badge: `LETTER ${c.letter}`, word: c.letter, emoji: '🔤', hint: `Starts with ${c.letter}` },
       choices: shuffle([c.word, ...c.distractors.slice(0, 2)]),
       answer: c.word,
-      explanation: `${c.word} starts with the sound ${c.sound}!`
+      explanation: `${c.word} starts with the letter ${c.letter}!`
     };
   },
   kg2_cvc: (skill, i) => {

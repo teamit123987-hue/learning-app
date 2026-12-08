@@ -11,10 +11,70 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { supabase, isSupabaseConfigured } from '../config/supabase.js';
 
 const TTS_BUCKET = 'learning-assets';
-const VOICE_VERSION = 'v3-sonia-zariyah';
+const VOICE_VERSION = 'v4-natural-sonia';
 const audioCache = new Map();
 const pendingSynthMap = new Map();
 const MAX_CACHE_ENTRIES = 500;
+
+export function normalizeSpeechForTts(raw) {
+  let s = String(raw || '')
+    .replace(/[\p{Extended_Pictographic}\uFE0F\u200D•✓✕]/gu, ' ')
+    .replace(/→/g, ' becomes ')
+    .replace(/−/g, ' minus ')
+    .replace(/×/g, ' times ')
+    .replace(/÷/g, ' divided by ')
+    .replace(/(\d+)\s*°\s*C\b/gi, '$1 degrees Celsius')
+    .replace(/(\d+)\s*°\s*F\b/gi, '$1 degrees Fahrenheit');
+
+  s = s
+    .replace(/\bKG[\s\-_]*([12])\b/gi, 'K G $1')
+    .replace(/\bKG\b/gi, 'K G')
+    .replace(/\bIPS\b/g, 'I P S')
+    .replace(/\bCEFR\b/g, 'C E F R')
+    .replace(/\bG([1-9])\b/g, 'Grade $1');
+
+  s = s
+    .replace(/\b(K\s*G\s*[12]|Grades?\s*\d+|\d+)\s*[–—-]\s*(Grades?\s*\d+|\d+)\b/gi, '$1 to $2')
+    .replace(/(روضة\s*[\u0660-\u0669\d]+|الصفوف?\s*[\u0660-\u0669\d]+)\s*[–—-]\s*(الصفوف?\s*[\u0660-\u0669\d]+|[\u0660-\u0669\d]+)/g, '$1 إلى $2');
+
+  s = s
+    .replace(/_{2,}/g, ' blank ')
+    .replace(/\(\?\)/g, ' question mark ')
+    .replace(/\(!\)/g, ' exclamation mark ')
+    .replace(/\(\.\)/g, ' full stop ')
+    .replace(/\(:\)/g, ' colon ')
+    .replace(/\(;\)/g, ' semicolon ')
+    .replace(/\(—\)/g, ' dash ')
+    .replace(/\("\.{2,}"\)/g, ' speech marks ');
+
+  s = s
+    .replace(/\b(short|long)\s+\/([a-zA-Z]{1,3})\//gi, (_, kind, ph) => {
+      const p = ph.toLowerCase();
+      const spoken = p === 'ee' ? 'E' : p === 'oa' ? 'O' : ph.toUpperCase();
+      return `${kind} ${spoken}`;
+    })
+    .replace(/\/([a-zA-Z]{1,3})\//g, (_, ph) => {
+      const p = ph.toLowerCase();
+      if (p === 'ee') return 'long E';
+      if (p === 'oa') return 'long O';
+      if (p.length > 1) return p.toUpperCase().split('').join(' ');
+      return `letter ${ph.toUpperCase()}`;
+    });
+
+  s = s
+    .replace(/\b([A-Za-z])\s*[+-]\s*([A-Za-z])\s*[+-]\s*([A-Za-z])\b/g, '$1, $2, $3')
+    .replace(/\b([A-Z])\s*\+\s*([A-Z])\b/g, '$1 and $2')
+    .replace(/\b([A-Za-z])\s+says\s+([a-z])\2{1,}\s+for\b/gi, '$1 is for')
+    .replace(/\b([A-Za-z])\s+says\s+(kuh|duh|buh|puh|fuh|muh|tuh|huh)\s+for\b/gi, '$1 is for')
+    .replace(/(^|[\s(])-(ies|es|ed|ly|ful|less|at|an|ar)\b/gi, (_, sp, suf) => `${sp}${suf.toUpperCase().split('').join(' ')}`)
+    .replace(/(^|[\s(])-s\b/gi, '$1letter S')
+    .replace(/\(([A-Z])\)\s*$/g, ', letter $1')
+    .replace(/&/g, ' and ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return s.slice(0, 600);
+}
 
 export function encodePcmBufferToWav(pcmBytes, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
   const header = Buffer.allocUnsafe(44);
@@ -86,7 +146,7 @@ async function synthesizeEdgeOnce({ cleanText, voiceName, baseRate = 0.94 }) {
 }
 
 export async function synthesizeEdgeNeuralMp3(text, { lang = 'en-GB' } = {}) {
-  const cleanText = String(text || '').trim().slice(0, 600);
+  const cleanText = normalizeSpeechForTts(text);
   if (!cleanText) throw new Error('Text is empty');
 
   const hasArabic = /[\u0600-\u06FF]/.test(cleanText) || String(lang).toLowerCase().startsWith('ar');
@@ -139,7 +199,7 @@ export async function synthesizeEdgeNeuralMp3(text, { lang = 'en-GB' } = {}) {
 }
 
 export async function synthesizeGeminiFreeTtsWav(text, { apiKey, lang = 'en-GB' } = {}) {
-  const cleanText = String(text || '').trim().slice(0, 600);
+  const cleanText = normalizeSpeechForTts(text);
   const hasArabic = /[\u0600-\u06FF]/.test(cleanText) || String(lang).toLowerCase().startsWith('ar');
   const cacheKey = `gemini|${hasArabic ? 'ar' : 'en'}|${cleanText}`;
   if (audioCache.has(cacheKey)) return audioCache.get(cacheKey);
@@ -201,7 +261,7 @@ export async function synthesizeGeminiFreeTtsWav(text, { apiKey, lang = 'en-GB' 
 }
 
 export async function synthesizeElevenLabsMp3(text, { apiKey } = {}) {
-  const cleanText = String(text || '').trim().slice(0, 600);
+  const cleanText = normalizeSpeechForTts(text);
   const cacheKey = `eleven|${cleanText}`;
   if (audioCache.has(cacheKey)) return audioCache.get(cacheKey);
 

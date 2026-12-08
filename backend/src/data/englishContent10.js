@@ -92,7 +92,7 @@ export const LRSW_TIERS = {
     }),
     speakingItems: [
       'I see a sunny green garden.', 'Look at the white ship sail.', 'Amir found my red hat.', 'Five green frogs hop fast.', 'We share a fun picture book.',
-      'Good morning to our kind teacher.', 'Warm mint tea smells sweet.', 'A sleepy fox found red plums.', 'White lanterns shine at dusk.', 'I can blend c a t cleanly.'
+      'Good morning to our kind teacher.', 'Warm mint tea smells sweet.', 'A sleepy fox found red plums.', 'White lanterns shine at dusk.', 'I can blend C, A, T cleanly.'
     ].map((target, i) => ({ id: `kg2-s${i + 1}`, target, prompt: 'Read the short sentence smoothly!', arabic: 'اقرأ الجملة القصيرة بوضوح' })),
     writingItems: ['SUN', 'CAT', 'HAT', 'DOG', 'BED', 'BUS', 'BOX', 'FOX', 'PEN', 'CUP'].map((w, i) => ({
       word: w,
