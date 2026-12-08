@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Moon,
   Sun,
@@ -118,23 +118,262 @@ function AppShell({ uiLang, setUiLang }) {
   const [noteDraft, setNoteDraft] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifUnread, setNotifUnread] = useState(true);
-
-  useEffect(() => {
-    const onPop = () => setIsAdminRoute(isAdminPath());
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
-
-  const exitAdminRoute = () => {
-    window.history.pushState({}, '', '/');
-    setIsAdminRoute(false);
-  };
+  const [backExitToast, setBackExitToast] = useState(false);
 
   const profile = studentState?.profile || DEFAULT_STUDENT_STATE.profile;
   const activeGrade = coerceGrade(profile.active_grade, 4);
   const darkTheme = profile.theme_mode === 'dark';
   const arabicHints = isAr || profile.arabic_hints !== false;
   const audioEnabled = profile.audio_enabled !== false;
+
+  const exitArmedRef = useRef(false);
+  const exitTimerRef = useRef(null);
+  const videoBackCloserRef = useRef(null);
+  const uiClosingRef = useRef(false);
+  const navSnapshotRef = useRef({});
+  navSnapshotRef.current = {
+    isAdminRoute,
+    inWorkspace,
+    activeTab,
+    activeGrade,
+    selectClassOpen,
+    searchOpen,
+    notesOpen,
+    notifOpen
+  };
+
+  const pushHistoryState = useCallback((next, { replace = false } = {}) => {
+    if (typeof window === 'undefined' || !window.history) return;
+    const stateObj = {
+      ipsManaged: true,
+      ipsBase: Boolean(next.ipsBase),
+      ipsGuard: Boolean(next.ipsGuard),
+      isAdmin: Boolean(next.isAdminRoute),
+      inWorkspace: Boolean(next.inWorkspace),
+      activeTab: next.activeTab || 'videos',
+      grade: next.grade ?? activeGrade,
+      ipsModal: next.ipsModal || null
+    };
+    const curr = window.history.state;
+    const targetUrl = stateObj.isAdmin ? '/admin' : '/';
+    if (
+      !replace &&
+      curr?.ipsManaged &&
+      Boolean(curr.isAdmin) === stateObj.isAdmin &&
+      Boolean(curr.inWorkspace) === stateObj.inWorkspace &&
+      (curr.activeTab || 'videos') === stateObj.activeTab &&
+      curr.grade === stateObj.grade &&
+      (curr.ipsModal || null) === stateObj.ipsModal
+    ) {
+      return;
+    }
+    try {
+      if (replace) {
+        window.history.replaceState(stateObj, '', targetUrl);
+      } else {
+        window.history.pushState(stateObj, '', targetUrl);
+      }
+    } catch {
+      // Ignore restricted WebView history state exceptions
+    }
+  }, [activeGrade]);
+
+  const loadGradeSilently = useCallback(async (gradeVal) => {
+    const cleanGrade = coerceGrade(gradeVal, 4);
+    setStudentState((prev) => ({
+      ...(prev || DEFAULT_STUDENT_STATE),
+      profile: { ...(prev?.profile || DEFAULT_STUDENT_STATE.profile), active_grade: cleanGrade }
+    }));
+    try {
+      const cur = await api.getGradeCurriculum(cleanGrade);
+      if (cur) {
+        setCurriculum(cur);
+        const firstSkill = cur?.topics?.[0]?.skills?.[0]?.id;
+        if (firstSkill) setSelectedSkillId(firstSkill);
+      }
+    } catch {
+      // Keep fallback cleanly
+    }
+  }, []);
+
+  // Arm SPA / Median.co Android Hardware Back stack so pressing Back navigates inside the app instead of exiting
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.history) return;
+    const initialAdmin = isAdminPath();
+    if (!window.history.state?.ipsManaged) {
+      pushHistoryState(
+        { ipsBase: true, isAdminRoute: initialAdmin, inWorkspace: false, activeTab: 'videos', grade: 4 },
+        { replace: true }
+      );
+      pushHistoryState({ ipsGuard: true, isAdminRoute: initialAdmin, inWorkspace: false, activeTab: 'videos', grade: 4 });
+    }
+
+    const armGuardOnFirstTouch = () => {
+      if (window.history.state?.ipsBase) {
+        const snap = navSnapshotRef.current;
+        pushHistoryState({
+          ipsGuard: true,
+          isAdminRoute: snap.isAdminRoute,
+          inWorkspace: snap.inWorkspace,
+          activeTab: snap.activeTab,
+          grade: snap.activeGrade
+        });
+      }
+    };
+    window.addEventListener('pointerdown', armGuardOnFirstTouch, { passive: true, once: true });
+
+    const onPop = (event) => {
+      if (uiClosingRef.current) {
+        uiClosingRef.current = false;
+        return;
+      }
+
+      const snap = navSnapshotRef.current;
+
+      // 1) If any overlay modal is open, close it cleanly first and stay on screen
+      if (videoBackCloserRef.current) {
+        const closeVideo = videoBackCloserRef.current;
+        videoBackCloserRef.current = null;
+        closeVideo();
+        return;
+      }
+      if (snap.selectClassOpen) {
+        setSelectClassOpen(false);
+        return;
+      }
+      if (snap.searchOpen) {
+        setSearchOpen(false);
+        return;
+      }
+      if (snap.notesOpen) {
+        setNotesOpen(false);
+        return;
+      }
+      if (snap.notifOpen) {
+        setNotifOpen(false);
+        return;
+      }
+
+      const st = event.state;
+
+      // 2) If we reached the bottom root entry, protect against accidental app exit on Median.co / Android
+      if (!st || st.ipsBase) {
+        if (snap.isAdminRoute || snap.inWorkspace) {
+          setIsAdminRoute(false);
+          setInWorkspace(false);
+          pushHistoryState({
+            ipsGuard: true,
+            isAdminRoute: false,
+            inWorkspace: false,
+            activeTab: 'videos',
+            grade: snap.activeGrade
+          });
+          return;
+        }
+        if (!exitArmedRef.current) {
+          exitArmedRef.current = true;
+          setBackExitToast(true);
+          pushHistoryState({
+            ipsGuard: true,
+            isAdminRoute: false,
+            inWorkspace: false,
+            activeTab: 'videos',
+            grade: snap.activeGrade
+          });
+          if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+          exitTimerRef.current = setTimeout(() => {
+            exitArmedRef.current = false;
+            setBackExitToast(false);
+          }, 2200);
+        }
+        return;
+      }
+
+      // 3) Step cleanly back to previous in-app state (Tab -> Workspace -> Home / Admin)
+      if (st.ipsManaged) {
+        setIsAdminRoute(Boolean(st.isAdmin));
+        setInWorkspace(Boolean(st.inWorkspace));
+        if (st.activeTab) setActiveTab(st.activeTab);
+        if (st.grade !== undefined && coerceGrade(st.grade, snap.activeGrade) !== snap.activeGrade) {
+          loadGradeSilently(st.grade);
+        }
+        if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      setIsAdminRoute(isAdminPath());
+    };
+
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('pointerdown', armGuardOnFirstTouch);
+      window.removeEventListener('popstate', onPop);
+      if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
+    };
+  }, [pushHistoryState, loadGradeSilently]);
+
+  const registerVideoBackCloser = useCallback((fn) => {
+    const hadPrev = Boolean(videoBackCloserRef.current);
+    if (fn) {
+      videoBackCloserRef.current = fn;
+      const snap = navSnapshotRef.current;
+      pushHistoryState({
+        isAdminRoute: snap.isAdminRoute,
+        inWorkspace: snap.inWorkspace,
+        activeTab: snap.activeTab,
+        grade: snap.activeGrade,
+        ipsModal: 'video'
+      });
+    } else {
+      videoBackCloserRef.current = null;
+      if (hadPrev && typeof window !== 'undefined' && window.history.state?.ipsModal === 'video') {
+        uiClosingRef.current = true;
+        window.history.back();
+      }
+    }
+  }, [pushHistoryState]);
+
+  const openSelectClass = () => {
+    setSelectClassOpen(true);
+    pushHistoryState({
+      isAdminRoute,
+      inWorkspace,
+      activeTab,
+      grade: activeGrade,
+      ipsModal: 'selectClass'
+    });
+  };
+
+  const closeSelectClass = () => {
+    setSelectClassOpen(false);
+    if (typeof window !== 'undefined' && window.history.state?.ipsModal === 'selectClass') {
+      uiClosingRef.current = true;
+      window.history.back();
+    }
+  };
+
+  const goHome = () => {
+    if (videoBackCloserRef.current) {
+      const fn = videoBackCloserRef.current;
+      videoBackCloserRef.current = null;
+      fn();
+    }
+    setIsAdminRoute(false);
+    setInWorkspace(false);
+    setMobileMenuOpen(false);
+    pushHistoryState({
+      ipsGuard: true,
+      isAdminRoute: false,
+      inWorkspace: false,
+      activeTab: 'videos',
+      grade: activeGrade
+    });
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const exitAdminRoute = () => {
+    goHome();
+  };
 
   useEffect(() => {
     attachAudioUnlockListeners();
@@ -202,14 +441,27 @@ function AppShell({ uiLang, setUiLang }) {
   // Switch grade across KG 1 (-1), KG 2 (0), Grade 1..9 cleanly & optimistically
   const switchGrade = async (gradeVal, targetTab = null) => {
     const cleanGrade = coerceGrade(gradeVal, 4);
+    const resolvedTab = targetTab || activeTab || 'videos';
+    const wasModalOpen = selectClassOpen || (typeof window !== 'undefined' && window.history.state?.ipsModal === 'selectClass');
     setStudentState((prev) => ({
       ...(prev || DEFAULT_STUDENT_STATE),
       profile: { ...(prev?.profile || DEFAULT_STUDENT_STATE.profile), active_grade: cleanGrade }
     }));
     setNoteDraft(studentState?.studyNotes?.[cleanGrade] || '');
+    setSelectClassOpen(false);
     setInWorkspace(true);
     setMobileMenuOpen(false);
     if (targetTab) setActiveTab(targetTab);
+    pushHistoryState(
+      {
+        isAdminRoute: false,
+        inWorkspace: true,
+        activeTab: resolvedTab,
+        grade: cleanGrade,
+        ipsModal: null
+      },
+      { replace: Boolean(wasModalOpen) }
+    );
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
 
     const [curRes, prefRes] = await Promise.allSettled([
@@ -304,15 +556,22 @@ function AppShell({ uiLang, setUiLang }) {
   };
 
   const handlePracticeSkill = (skillId) => {
+    const wasVideoModal = typeof window !== 'undefined' && window.history.state?.ipsModal === 'video';
+    videoBackCloserRef.current = null;
     setSelectedSkillId(skillId);
     setInWorkspace(true);
     setActiveTab('practice');
+    pushHistoryState(
+      { isAdminRoute: false, inWorkspace: true, activeTab: 'practice', grade: activeGrade, ipsModal: null },
+      { replace: wasVideoModal }
+    );
   };
 
   const handleSelectTab = (tabId) => {
     setActiveTab(tabId);
     setInWorkspace(true);
     setMobileMenuOpen(false);
+    pushHistoryState({ isAdminRoute: false, inWorkspace: true, activeTab: tabId, grade: activeGrade });
     if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -402,7 +661,7 @@ function AppShell({ uiLang, setUiLang }) {
           <div className="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1">
             {inWorkspace && (
               <SpringButton
-                onClick={() => setInWorkspace(false)}
+                onClick={goHome}
                 className="inline-flex shrink-0 items-center gap-1 sm:gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-2 sm:px-3 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold hover:border-[#0d7377]"
               >
                 <ArrowLeft className={`h-3.5 w-3.5 ${isAr ? 'rotate-180' : ''}`} />
@@ -412,7 +671,7 @@ function AppShell({ uiLang, setUiLang }) {
 
             <button
               type="button"
-              onClick={() => setInWorkspace(false)}
+              onClick={goHome}
               className={`flex items-center gap-1.5 sm:gap-2 min-w-0 ${isAr ? 'text-right' : 'text-left'}`}
             >
               <img
@@ -429,7 +688,7 @@ function AppShell({ uiLang, setUiLang }) {
           {/* Simple Essential Controls Only */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <SpringButton
-              onClick={() => setSelectClassOpen(true)}
+              onClick={openSelectClass}
               className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full bg-[#8f1d21] px-2 sm:px-3.5 py-1.5 sm:py-2 text-[11px] sm:text-xs font-extrabold text-white shadow-xs hover:bg-[#731518]"
             >
               <GraduationCap className="h-3.5 w-3.5 shrink-0" />
@@ -494,7 +753,7 @@ function AppShell({ uiLang, setUiLang }) {
             gradesOverview={gradesOverview}
             activeGrade={activeGrade}
             onEnterGrade={(g, tab) => switchGrade(g, tab)}
-            onOpenSelectClass={() => setSelectClassOpen(true)}
+            onOpenSelectClass={openSelectClass}
             onQuickJumpTab={(tab) => switchGrade(activeGrade, tab)}
             onSpeak={(txt) => speakText(txt, { enabled: audioEnabled })}
           />
@@ -521,9 +780,10 @@ function AppShell({ uiLang, setUiLang }) {
                   arabicHints={arabicHints}
                   audioEnabled={audioEnabled}
                   onSelectGrade={(g) => switchGrade(g, 'videos')}
-                  onJumpTab={(tb) => setActiveTab(tb)}
+                  onJumpTab={(tb) => handleSelectTab(tb)}
                   onPracticeSkill={handlePracticeSkill}
                   onVideoComplete={handleVideoComplete}
+                  onRegisterVideoBackCloser={registerVideoBackCloser}
                 />
               )}
               {activeTab === 'practice' && (
@@ -534,7 +794,7 @@ function AppShell({ uiLang, setUiLang }) {
                   audioEnabled={audioEnabled}
                   onSelectSkill={(id) => setSelectedSkillId(id)}
                   onPracticeSaved={(nextState) => setStudentState(nextState)}
-                  onOpenVideosTab={() => setActiveTab('videos')}
+                  onOpenVideosTab={() => handleSelectTab('videos')}
                 />
               )}
               {activeTab === 'games' && (
@@ -560,7 +820,7 @@ function AppShell({ uiLang, setUiLang }) {
                   initialSubTab={activeTab}
                   arabicHints={arabicHints}
                   audioEnabled={audioEnabled}
-                  onSubTabChange={(m) => setActiveTab(m)}
+                  onSubTabChange={(m) => handleSelectTab(m)}
                   onAwardSaved={(nextState) => setStudentState(nextState)}
                 />
               )}
@@ -592,11 +852,21 @@ function AppShell({ uiLang, setUiLang }) {
       {/* Select Class Modal */}
       <SelectClassModal
         isOpen={selectClassOpen}
-        onClose={() => setSelectClassOpen(false)}
+        onClose={closeSelectClass}
         gradesOverview={gradesOverview}
         currentGrade={activeGrade}
         onSelectGrade={(g) => switchGrade(g, inWorkspace ? activeTab : 'videos')}
       />
+
+      {backExitToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 rounded-full bg-[#132645] text-white px-4 py-2 text-xs font-extrabold shadow-xl border border-white/15"
+        >
+          {isAr ? 'اضغط رجوع مرة أخرى للخروج من التطبيق' : 'Press Back again to exit app'}
+        </div>
+      )}
     </div>
   );
 }

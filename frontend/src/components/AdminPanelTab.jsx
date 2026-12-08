@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { SpringCard, SpringButton, SpringCelebrationBurst } from './SpringPrimitives';
 import { api, coerceGrade, gradeLabel } from '../lib/api';
+import { resolveResourceMediaType, inferMediaTypeFromMeta } from '../lib/mediaUtils';
 
 const ADMIN_SECTIONS = [
   { id: 'file', label: 'Upload File / Media', icon: UploadCloud },
@@ -405,7 +406,16 @@ export function AdminPanelTab({
                   name="resFile"
                   type="file"
                   accept="video/*,audio/*,image/*,.pdf,.doc,.docx"
-                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    setSelectedFile(file);
+                    if (file) {
+                      const detected = inferMediaTypeFromMeta(file.name, file.type, resourceType);
+                      if (['video', 'audio', 'image', 'pdf'].includes(detected)) {
+                        setResourceType(detected);
+                      }
+                    }
+                  }}
                   className="w-full rounded-xl border border-dashed border-[#0d7377] bg-teal-50/40 dark:bg-teal-950/20 px-4 py-3 text-xs font-semibold"
                 />
               </div>
@@ -416,7 +426,15 @@ export function AdminPanelTab({
                   name="resExternalUrl"
                   type="url"
                   value={resExternalUrl}
-                  onChange={(e) => setResExternalUrl(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setResExternalUrl(val);
+                    if (val) {
+                      const detected = inferMediaTypeFromMeta(val, '', resourceType);
+                      if (detected === 'youtube' || detected === 'video') setResourceType('video');
+                      else if (['audio', 'image', 'pdf'].includes(detected)) setResourceType(detected);
+                    }
+                  }}
                   placeholder="https://..."
                   className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] px-3.5 py-2.5 text-sm"
                 />
@@ -787,7 +805,7 @@ export function AdminPanelTab({
                     <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold text-[#0d7377] uppercase">
                       <span>{gradeLabel(r.grade)}</span>
                       <span>• {r.target_tab}</span>
-                      <span>• {r.resource_type}</span>
+                      <span>• {resolveResourceMediaType(r)}</span>
                     </div>
                     <p className="text-sm font-bold truncate">{r.title}</p>
                   </div>

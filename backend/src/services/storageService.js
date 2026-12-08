@@ -656,6 +656,22 @@ export async function uploadBase64Asset({ fileName, mimeType, base64Data, folder
   };
 }
 
+function inferResourceType(resourceType, fileUrl, mimeType) {
+  const mime = String(mimeType || '').toLowerCase();
+  const pathPart = String(fileUrl || '').split(/[?#]/)[0].toLowerCase();
+  if (mime.startsWith('video/') || /\.(mp4|webm|mov|m4v|ogv|3gp)$/.test(pathPart)) return 'video';
+  if (mime.startsWith('audio/') || /\.(mp3|wav|m4a|aac|oga|ogg)$/.test(pathPart)) return 'audio';
+  if (mime.startsWith('image/') || /\.(png|jpe?g|webp|gif|svg|avif)$/.test(pathPart)) return 'image';
+  if (mime === 'application/pdf' || /\.pdf$/.test(pathPart)) return 'pdf';
+  return String(resourceType || 'pdf');
+}
+
+function normalizeResourceRow(row) {
+  if (!row) return row;
+  const inferred = inferResourceType(row.resource_type, row.file_url, row.mime_type);
+  return inferred !== row.resource_type ? { ...row, resource_type: inferred } : row;
+}
+
 export async function listLiveUploads({ grade = null } = {}) {
   const hasGrade = grade !== null && grade !== undefined && grade !== '' && String(grade) !== 'all';
   const cleanGrade = hasGrade ? coerceGrade(grade, 4) : null;
@@ -664,7 +680,7 @@ export async function listLiveUploads({ grade = null } = {}) {
     const mem = getMemStore();
     const filt = (arr) => (cleanGrade !== null ? arr.filter((x) => x.grade === cleanGrade) : arr);
     return {
-      resources: filt(mem.resources),
+      resources: filt(mem.resources).map(normalizeResourceRow),
       questions: filt(mem.questions),
       studioItems: filt(mem.studioItems),
       englishItems: filt(mem.englishItems),
@@ -683,7 +699,7 @@ export async function listLiveUploads({ grade = null } = {}) {
   ]);
 
   return {
-    resources: resRes.data || [],
+    resources: (resRes.data || []).map(normalizeResourceRow),
     questions: qRes.data || [],
     studioItems: sciRes.data || [],
     englishItems: engRes.data || [],
@@ -714,7 +730,13 @@ export async function getCustomSkillById(skillId) {
 export async function createLearningResource(payload) {
   const grade = coerceGrade(payload.grade, 4);
   const targetTab = String(payload.targetTab || payload.target_tab || 'videos');
-  const resourceType = String(payload.resourceType || payload.resource_type || 'pdf');
+  const fileUrl = String(payload.fileUrl || payload.file_url || '');
+  const mimeType = payload.mimeType || payload.mime_type || null;
+  const resourceType = inferResourceType(
+    payload.resourceType || payload.resource_type || 'pdf',
+    fileUrl,
+    mimeType
+  );
   const title = String(payload.title || '').trim();
   if (!title) throw new Error('Title is required');
 
@@ -726,9 +748,9 @@ export async function createLearningResource(payload) {
     cambridge_code: String(payload.cambridgeCode || payload.cambridge_code || ''),
     description: String(payload.description || ''),
     arabic_hint: String(payload.arabicHint || payload.arabic_hint || ''),
-    file_url: String(payload.fileUrl || payload.file_url || ''),
+    file_url: fileUrl,
     storage_path: payload.storagePath || payload.storage_path || null,
-    mime_type: payload.mimeType || payload.mime_type || null,
+    mime_type: mimeType,
     file_size_bytes: Number(payload.fileSizeBytes || payload.file_size_bytes || 0),
     skill_id: payload.skillId || payload.skill_id || null,
     uploaded_by: String(payload.uploadedBy || 'IPS Admin')

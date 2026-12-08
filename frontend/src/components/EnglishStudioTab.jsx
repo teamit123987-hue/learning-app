@@ -24,6 +24,7 @@ import {
 import { api } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { speakText, stopSpeaking, playChime, prefetchSpeech } from '../lib/speech';
+import { resolveResourceMediaType, getYouTubeEmbedUrl } from '../lib/mediaUtils';
 
 export function EnglishStudioTab({
   curriculum,
@@ -810,29 +811,47 @@ export function EnglishStudioTab({
 
           {modeResources.length > 0 && (
             <div className="grid gap-3 sm:grid-cols-2">
-              {modeResources.map((res) => (
-                <div key={res.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="text-xs font-extrabold uppercase text-[#0d7377]">{res.resource_type}</p>
-                      <p className="text-sm font-bold truncate">{res.title}</p>
+              {modeResources.map((res) => {
+                const mediaKind = resolveResourceMediaType(res);
+                const ytEmbed = mediaKind === 'youtube' ? getYouTubeEmbedUrl(res.file_url) : null;
+                return (
+                  <div key={res.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold uppercase text-[#0d7377]">
+                          {mediaKind === 'youtube' ? 'video' : mediaKind}
+                        </p>
+                        <p className="text-sm font-bold truncate">{res.title}</p>
+                      </div>
+                      <a
+                        href={res.file_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="shrink-0 rounded-lg bg-[#132645] px-2.5 py-1.5 text-[11px] font-bold text-white inline-flex items-center gap-1"
+                      >
+                        <FileText className="h-3 w-3" /> Open <ExternalLink className="h-3 w-3" />
+                      </a>
                     </div>
-                    <a
-                      href={res.file_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="shrink-0 rounded-lg bg-[#132645] px-2.5 py-1.5 text-[11px] font-bold text-white inline-flex items-center gap-1"
-                    >
-                      <FileText className="h-3 w-3" /> Open <ExternalLink className="h-3 w-3" />
-                    </a>
+                    {mediaKind === 'video' && (
+                      <video controls playsInline preload="metadata" src={res.file_url} className="w-full aspect-video rounded-xl bg-black shadow-sm" />
+                    )}
+                    {mediaKind === 'youtube' && ytEmbed && (
+                      <iframe
+                        src={ytEmbed}
+                        title={res.title}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        className="w-full aspect-video rounded-xl bg-black shadow-sm border-0"
+                      />
+                    )}
+                    {mediaKind === 'audio' && <audio controls preload="metadata" src={res.file_url} className="w-full h-9" />}
+                    {mediaKind === 'image' && (
+                      <img src={res.file_url} alt={res.title} className="w-full max-h-40 object-cover rounded-xl" />
+                    )}
+                    {res.description && <p className="text-xs text-[var(--muted)]">{res.description}</p>}
                   </div>
-                  {res.resource_type === 'audio' && <audio controls src={res.file_url} className="w-full h-9" />}
-                  {res.resource_type === 'image' && (
-                    <img src={res.file_url} alt={res.title} className="w-full max-h-40 object-cover rounded-xl" />
-                  )}
-                  {res.description && <p className="text-xs text-[var(--muted)]">{res.description}</p>}
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </SpringCard>

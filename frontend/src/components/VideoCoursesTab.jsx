@@ -31,6 +31,7 @@ import { MathVisuals } from './MathVisuals';
 import { gradeLabel, gradeShort } from '../lib/api';
 import { useI18n } from '../lib/i18n';
 import { speakText, stopSpeaking, playChime, unlockAudio, prefetchSpeech } from '../lib/speech';
+import { resolveResourceMediaType, getYouTubeEmbedUrl } from '../lib/mediaUtils';
 
 const GRADE_BADGE_COLORS = [
   '#e67e22', '#0d9488', '#00a99d', '#f59e0b', '#e11d48', '#2563eb', '#7c3aed',
@@ -47,7 +48,8 @@ export function VideoCoursesTab({
   onSelectGrade,
   onJumpTab,
   onPracticeSkill,
-  onVideoComplete
+  onVideoComplete,
+  onRegisterVideoBackCloser
 }) {
   const { isAr, t, tGrade, tShortGrade } = useI18n();
   const [activeVideo, setActiveVideo] = useState(null);
@@ -193,6 +195,16 @@ export function VideoCoursesTab({
     stopSpeaking();
     setActiveVideo(null);
   };
+
+  useEffect(() => {
+    if (!onRegisterVideoBackCloser) return;
+    if (activeVideo) {
+      onRegisterVideoBackCloser(() => handleCloseVideo);
+    } else {
+      onRegisterVideoBackCloser(null);
+    }
+    return () => onRegisterVideoBackCloser(null);
+  }, [activeVideo, onRegisterVideoBackCloser]);
 
   const handleFinishVideo = async (skillId) => {
     playChime('star', audioEnabled);
@@ -357,37 +369,56 @@ export function VideoCoursesTab({
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(curriculum?.uploadedResources || [])
               .filter((r) => r.target_tab === 'videos' || r.target_tab === 'worksheets')
-              .map((r, rIdx) => (
-                <div key={r.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="text-[10.5px] font-extrabold uppercase text-[#0d7377]">
-                        {r.resource_type} {r.cambridge_code ? `• ${r.cambridge_code}` : ''}
-                      </span>
-                      <p className="text-sm font-bold truncate">{r.title}</p>
+              .map((r, rIdx) => {
+                const mediaKind = resolveResourceMediaType(r);
+                const ytEmbed = mediaKind === 'youtube' ? getYouTubeEmbedUrl(r.file_url) : null;
+                return (
+                  <div key={r.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface-soft)] p-3.5 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="text-[10.5px] font-extrabold uppercase text-[#0d7377]">
+                          {mediaKind === 'youtube' ? 'video' : mediaKind} {r.cambridge_code ? `• ${r.cambridge_code}` : ''}
+                        </span>
+                        <p className="text-sm font-bold truncate">{r.title}</p>
+                      </div>
+                      <a
+                        href={r.file_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="shrink-0 rounded-lg bg-[#132645] px-2.5 py-1.5 text-[11px] font-bold text-white inline-flex items-center gap-1"
+                      >
+                        <FileText className="h-3 w-3" /> Open <ExternalLink className="h-3 w-3" />
+                      </a>
                     </div>
-                    <a
-                      href={r.file_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="shrink-0 rounded-lg bg-[#132645] px-2.5 py-1.5 text-[11px] font-bold text-white inline-flex items-center gap-1"
-                    >
-                      <FileText className="h-3 w-3" /> Open <ExternalLink className="h-3 w-3" />
-                    </a>
+                    {mediaKind === 'video' && (
+                      <video
+                        controls
+                        playsInline
+                        preload="metadata"
+                        poster={buildUploadedVideoPoster(r.title, rIdx)}
+                        src={r.file_url}
+                        className="w-full aspect-video rounded-xl bg-black shadow-sm"
+                      />
+                    )}
+                    {mediaKind === 'youtube' && ytEmbed && (
+                      <iframe
+                        src={ytEmbed}
+                        title={r.title}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                        className="w-full aspect-video rounded-xl bg-black shadow-sm border-0"
+                      />
+                    )}
+                    {mediaKind === 'audio' && (
+                      <audio controls preload="metadata" src={r.file_url} className="w-full" />
+                    )}
+                    {mediaKind === 'image' && (
+                      <img src={r.file_url} alt={r.title} className="w-full max-h-44 object-cover rounded-xl" />
+                    )}
+                    {r.description && <p className="text-xs text-[var(--muted)]">{r.description}</p>}
                   </div>
-                  {r.resource_type === 'video' && (
-                    <video
-                      controls
-                      preload="metadata"
-                      poster={buildUploadedVideoPoster(r.title, rIdx)}
-                      src={r.file_url.includes('#') ? r.file_url : `${r.file_url}#t=0.5`}
-                      className="w-full max-h-40 rounded-xl bg-black"
-                    />
-                  )}
-                  {r.resource_type === 'image' && <img src={r.file_url} alt={r.title} className="w-full max-h-36 object-cover rounded-xl" />}
-                  {r.description && <p className="text-xs text-[var(--muted)]">{r.description}</p>}
-                </div>
-              ))}
+                );
+              })}
           </div>
         </SpringCard>
       )}
