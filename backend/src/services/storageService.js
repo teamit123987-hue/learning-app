@@ -210,13 +210,16 @@ export async function getStudentState(studentId = DEFAULT_STUDENT_ID) {
     (aw) => aw.award_code === 'first_steps' && aw.title !== 'IPS Explorer'
   );
   if (legacyExplorer) {
-    supabase
-      .from('earned_awards')
-      .upsert(
-        { student_id: studentId, award_code: 'first_steps', title: 'IPS Explorer' },
-        { onConflict: 'student_id,award_code' }
-      )
-      .catch(() => {});
+    try {
+      await supabase
+        .from('earned_awards')
+        .upsert(
+          { student_id: studentId, award_code: 'first_steps', title: 'IPS Explorer' },
+          { onConflict: 'student_id,award_code' }
+        );
+    } catch {
+      // Ignore transient award migration errors
+    }
   }
 
   return {
