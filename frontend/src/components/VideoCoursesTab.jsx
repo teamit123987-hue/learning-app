@@ -199,7 +199,7 @@ export function VideoCoursesTab({
   useEffect(() => {
     if (!onRegisterVideoBackCloser) return;
     if (activeVideo) {
-      onRegisterVideoBackCloser(() => handleCloseVideo);
+      onRegisterVideoBackCloser(() => handleCloseVideo());
     } else {
       onRegisterVideoBackCloser(null);
     }

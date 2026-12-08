@@ -171,6 +171,22 @@ function AppShell({ uiLang, setUiLang }) {
       if (replace) {
         window.history.replaceState(stateObj, '', targetUrl);
       } else {
+        if (curr?.ipsBase && !stateObj.ipsBase && !stateObj.ipsGuard) {
+          window.history.pushState(
+            {
+              ipsManaged: true,
+              ipsBase: false,
+              ipsGuard: true,
+              isAdmin: Boolean(curr.isAdmin),
+              inWorkspace: false,
+              activeTab: 'videos',
+              grade: stateObj.grade,
+              ipsModal: null
+            },
+            '',
+            '/'
+          );
+        }
         window.history.pushState(stateObj, '', targetUrl);
       }
     } catch {
@@ -205,7 +221,6 @@ function AppShell({ uiLang, setUiLang }) {
         { ipsBase: true, isAdminRoute: initialAdmin, inWorkspace: false, activeTab: 'videos', grade: 4 },
         { replace: true }
       );
-      pushHistoryState({ ipsGuard: true, isAdminRoute: initialAdmin, inWorkspace: false, activeTab: 'videos', grade: 4 });
     }
 
     const armGuardOnFirstTouch = () => {
@@ -220,7 +235,8 @@ function AppShell({ uiLang, setUiLang }) {
         });
       }
     };
-    window.addEventListener('pointerdown', armGuardOnFirstTouch, { passive: true, once: true });
+    window.addEventListener('pointerdown', armGuardOnFirstTouch, { passive: true });
+    window.addEventListener('keydown', armGuardOnFirstTouch, { passive: true });
 
     const onPop = (event) => {
       if (uiClosingRef.current) {
@@ -307,6 +323,7 @@ function AppShell({ uiLang, setUiLang }) {
     window.addEventListener('popstate', onPop);
     return () => {
       window.removeEventListener('pointerdown', armGuardOnFirstTouch);
+      window.removeEventListener('keydown', armGuardOnFirstTouch);
       window.removeEventListener('popstate', onPop);
       if (exitTimerRef.current) clearTimeout(exitTimerRef.current);
     };
