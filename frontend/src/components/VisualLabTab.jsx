@@ -31,7 +31,7 @@ export function VisualLabTab({ activeGrade, audioEnabled }) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#0d7377] flex items-center gap-1.5">
-              <Sliders className="h-3.5 w-3.5" /> Interactive Cambridge Visual Lab
+              <Sliders className="h-3.5 w-3.5" /> Interactive IPS Visual Lab
             </p>
             <h2 className="font-serif-display text-2xl font-bold">
               Touch, Slide & Discover Math Concepts

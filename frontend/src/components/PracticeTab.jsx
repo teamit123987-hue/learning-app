@@ -52,6 +52,7 @@ export function PracticeTab({
 
   const canvasRef = useRef(null);
   const isDrawingRef = useRef(false);
+  const lastPtRef = useRef(null);
 
   useEffect(() => {
     if (!activeSkill?.id) return;
@@ -154,37 +155,111 @@ export function PracticeTab({
     setQuestionIndex(nextIdx);
   };
 
-  // Scratchpad drawing handlers
-  const startDraw = (e) => {
+  // Prevent mobile page scrolling while tracing inside Word Pad
+  useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    if (!showScratchpad || !canvas) return;
+    const blockScroll = (ev) => {
+      if (ev.cancelable) ev.preventDefault();
+    };
+    canvas.addEventListener('touchstart', blockScroll, { passive: false });
+    canvas.addEventListener('touchmove', blockScroll, { passive: false });
+    return () => {
+      canvas.removeEventListener('touchstart', blockScroll);
+      canvas.removeEventListener('touchmove', blockScroll);
+    };
+  }, [showScratchpad, questionIndex, activeSkill?.id]);
+
+  // Scratchpad drawing handlers (supports mobile touch, pointer, stylus, and mouse with accurate scaling)
+  const getCanvasPoint = (e) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
-    ctx.strokeStyle = '#0d7377';
-    ctx.lineWidth = 3;
+    if (!rect.width || !rect.height) return null;
+    const touch = e.touches?.[0] || e.changedTouches?.[0];
+    const clientX = touch ? touch.clientX : e.clientX;
+    const clientY = touch ? touch.clientY : e.clientY;
+    if (typeof clientX !== 'number' || typeof clientY !== 'number') return null;
+    return {
+      x: ((clientX - rect.left) * canvas.width) / rect.width,
+      y: ((clientY - rect.top) * canvas.height) / rect.height
+    };
+  };
+
+  const getInkColor = () =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+      ? '#2dd4bf'
+      : '#0d7377';
+
+  const startDraw = (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (e.type.startsWith('touch') && typeof window !== 'undefined' && 'PointerEvent' in window) return;
+    const canvas = canvasRef.current;
+    const pt = getCanvasPoint(e);
+    if (!canvas || !pt) return;
+    if (e.pointerId != null && canvas.setPointerCapture) {
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore unsupported pointer capture
+      }
+    }
+    const ctx = canvas.getContext('2d');
+    const ink = getInkColor();
+    ctx.strokeStyle = ink;
+    ctx.fillStyle = ink;
+    ctx.lineWidth = 3.5;
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+    ctx.arc(pt.x, pt.y, 1.75, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+    lastPtRef.current = pt;
     isDrawingRef.current = true;
   };
 
   const moveDraw = (e) => {
+    if (e.type.startsWith('touch') && typeof window !== 'undefined' && 'PointerEvent' in window) return;
     if (!isDrawingRef.current || !canvasRef.current) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas.getContext('2d');
-    const rect = canvas.getBoundingClientRect();
-    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+    const pt = getCanvasPoint(e);
+    if (!pt) return;
+    const ctx = canvasRef.current.getContext('2d');
+    ctx.strokeStyle = getInkColor();
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    if (lastPtRef.current) {
+      ctx.moveTo(lastPtRef.current.x, lastPtRef.current.y);
+    } else {
+      ctx.moveTo(pt.x, pt.y);
+    }
+    ctx.lineTo(pt.x, pt.y);
     ctx.stroke();
+    lastPtRef.current = pt;
   };
 
-  const endDraw = () => {
+  const endDraw = (e) => {
+    const canvas = canvasRef.current;
+    if (e?.pointerId != null && canvas?.hasPointerCapture?.(e.pointerId)) {
+      try {
+        canvas.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore
+      }
+    }
     isDrawingRef.current = false;
+    lastPtRef.current = null;
   };
 
   const clearScratchpad = () => {
     if (!canvasRef.current) return;
     const ctx = canvasRef.current.getContext('2d');
     ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+    lastPtRef.current = null;
+    isDrawingRef.current = false;
   };
 
   return (
@@ -379,11 +454,16 @@ export function PracticeTab({
                       ref={canvasRef}
                       width={580}
                       height={150}
-                      onMouseDown={startDraw}
-                      onMouseMove={moveDraw}
-                      onMouseUp={endDraw}
-                      onMouseLeave={endDraw}
-                      className="w-full h-36 rounded-xl bg-white dark:bg-slate-800 border border-[var(--border)] cursor-crosshair"
+                      onPointerDown={startDraw}
+                      onPointerMove={moveDraw}
+                      onPointerUp={endDraw}
+                      onPointerCancel={endDraw}
+                      onTouchStart={startDraw}
+                      onTouchMove={moveDraw}
+                      onTouchEnd={endDraw}
+                      onTouchCancel={endDraw}
+                      style={{ touchAction: 'none' }}
+                      className="w-full h-36 touch-none select-none rounded-xl bg-white dark:bg-slate-800 border border-[var(--border)] cursor-crosshair"
                     />
                   </div>
                 )}

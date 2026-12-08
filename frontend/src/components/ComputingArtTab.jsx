@@ -133,7 +133,7 @@ export function ComputingArtTab({
           <Cpu className="h-6 w-6 shrink-0 text-amber-300" />
           <div className="min-w-0">
             <p className="text-sm font-extrabold">
-              Cambridge Computing ({Number(activeGrade) >= 7 ? '0860' : '0059'})
+              IPS Computing ({Number(activeGrade) >= 7 ? '0860' : '0059'})
             </p>
             <p className={`text-xs truncate ${studioMode === 'computing' ? 'text-slate-300' : 'text-[var(--muted)]'}`}>
               Algorithms, Binary, Ciphers, Flowcharts &amp; Logic Gates
@@ -149,7 +149,7 @@ export function ComputingArtTab({
         >
           <Palette className="h-6 w-6 shrink-0 text-amber-300" />
           <div className="min-w-0">
-            <p className="text-sm font-extrabold">Cambridge Art &amp; Design (0067)</p>
+            <p className="text-sm font-extrabold">IPS Art &amp; Design (0067)</p>
             <p className={`text-xs truncate ${studioMode === 'art' ? 'text-rose-100' : 'text-[var(--muted)]'}`}>
               Experiencing, Making, Symmetry Mosaic &amp; Colour Mixing
             </p>
@@ -400,7 +400,7 @@ export function ComputingArtTab({
         {/* Right: Cambridge Knowledge Check + Uploaded Resources */}
         <SpringCard hoverLift={false} className="lg:col-span-5 rounded-3xl card-elevated p-5 sm:p-6 space-y-4">
           <span className="text-xs font-extrabold uppercase tracking-wider text-[#0d7377]">
-            Cambridge {activeModule.frameworkCode} Check
+            IPS {activeModule.frameworkCode} Check
           </span>
           <h4 className="font-serif-display text-lg font-bold">{activeStrand.check.question}</h4>
 

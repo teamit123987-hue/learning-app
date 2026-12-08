@@ -25,9 +25,9 @@ export function AnalyticsTab({
   const allSkills = topics.flatMap((t) => t.skills);
   const avgSmartScore = allSkills.length
     ? Math.round(
-        allSkills.reduce((sum, s) => sum + (skillProgress[s.id]?.smart_score || 0), 0) /
-          allSkills.length
-      )
+      allSkills.reduce((sum, s) => sum + (skillProgress[s.id]?.smart_score || 0), 0) /
+      allSkills.length
+    )
     : 0;
   const totalQuestions = Object.values(skillProgress).reduce(
     (sum, p) => sum + (p.questions_answered || 0),
@@ -164,13 +164,12 @@ export function AnalyticsTab({
                 <SpringButton
                   key={stop.id}
                   onClick={() => unlocked && setSelectedStopId(stop.id)}
-                  className={`rounded-2xl border-2 p-3.5 text-left transition ${
-                    !unlocked
-                      ? 'border-dashed border-slate-300 opacity-60 cursor-not-allowed bg-white/40 dark:bg-slate-800/40'
-                      : isSelected
+                  className={`rounded-2xl border-2 p-3.5 text-left transition ${!unlocked
+                    ? 'border-dashed border-slate-300 opacity-60 cursor-not-allowed bg-white/40 dark:bg-slate-800/40'
+                    : isSelected
                       ? 'border-[#0d7377] bg-white dark:bg-slate-800 shadow-lg'
                       : 'border-white bg-white/85 dark:bg-slate-800/85'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-2xl">{unlocked ? stop.badge : '🔒'}</span>
@@ -220,13 +219,12 @@ export function AnalyticsTab({
                   key={o.id}
                   disabled={!unlocked}
                   onClick={() => handleEquipOutfit(o.id)}
-                  className={`rounded-2xl border-2 p-3 text-center transition ${
-                    wearing
-                      ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/30'
-                      : unlocked
+                  className={`rounded-2xl border-2 p-3 text-center transition ${wearing
+                    ? 'border-amber-500 bg-amber-50 dark:bg-amber-900/30'
+                    : unlocked
                       ? 'border-[var(--border)] bg-[var(--surface-soft)]'
                       : 'border-dashed border-slate-300 opacity-60'
-                  }`}
+                    }`}
                 >
                   <div className="text-2xl">{unlocked ? o.icon : <Lock className="mx-auto h-5 w-5" />}</div>
                   <p className="mt-1.5 text-xs font-extrabold">{o.name}</p>
@@ -254,7 +252,11 @@ export function AnalyticsTab({
                 >
                   <div className="flex items-center gap-2.5">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    <span className="text-xs font-extrabold">{aw.title}</span>
+                    <span className="text-xs font-extrabold">
+                      {aw.award_code === 'first_steps'
+                        ? 'IPS Explorer'
+                        : String(aw.title || '').replace(/\bcambridge\b/gi, 'IPS')}
+                    </span>
                   </div>
                   <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300">Earned</span>
                 </div>

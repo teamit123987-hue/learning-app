@@ -58,7 +58,7 @@ export function ScienceStudioTab({ curriculum, activeGrade, arabicHints, audioEn
               <FlaskConical className="h-4 w-4" /> {science.stage}
             </p>
             <h2 className="font-serif-display text-2xl font-bold mt-0.5">
-              Cambridge Science Explorer
+              IPS Science Explorer
             </h2>
           </div>
 

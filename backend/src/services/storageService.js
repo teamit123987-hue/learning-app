@@ -9,6 +9,26 @@ function hasLiveSupabase() {
   return Boolean(isSupabaseConfigured && supabase);
 }
 
+function sanitizeAwardTitle(award) {
+  if (!award) return award;
+  const cleanTitle =
+    award.award_code === 'first_steps'
+      ? 'IPS Explorer'
+      : String(award.title || '').replace(/\bcambridge\b/gi, 'IPS');
+  return { ...award, title: cleanTitle };
+}
+
+function normalizeAwardsList(list) {
+  return (list || []).map(sanitizeAwardTitle);
+}
+
+function normalizeProfile(profile) {
+  if (!profile) return profile;
+  const school = String(profile.school_name || '');
+  const cleanSchool = /cambridge/i.test(school) ? 'International Pioneers School' : school || 'International Pioneers School';
+  return { ...profile, school_name: cleanSchool };
+}
+
 function getMemStore() {
   if (!globalThis.__IPS_MEM_STORE__) {
     globalThis.__IPS_MEM_STORE__ = {
@@ -22,7 +42,7 @@ function getMemStore() {
         4: 'IPS English Grade 4 Notes:\n• Use connectives like although, because, and however to join ideas smoothly!'
       },
       earnedAwards: [
-        { award_code: 'first_steps', title: 'English Explorer', unlocked_at: new Date().toISOString() },
+        { award_code: 'first_steps', title: 'IPS Explorer', unlocked_at: new Date().toISOString() },
         { award_code: 'streak_5', title: '5-Day Study Streak', unlocked_at: new Date().toISOString() }
       ],
       activityChecks: {},
@@ -132,12 +152,12 @@ export async function getStudentState(studentId = DEFAULT_STUDENT_ID) {
     const profile = mem.profiles[studentId] || createDefaultProfile(studentId);
     return {
       storageMode: 'memory-preview',
-      profile,
+      profile: normalizeProfile(profile),
       skillProgress: mem.skillProgress,
       quizAttempts: mem.quizAttempts,
       gameScores: mem.gameScores,
       studyNotes: mem.studyNotes,
-      earnedAwards: mem.earnedAwards,
+      earnedAwards: normalizeAwardsList(mem.earnedAwards),
       activityChecks: mem.activityChecks
     };
   }
@@ -185,14 +205,28 @@ export async function getStudentState(studentId = DEFAULT_STUDENT_ID) {
     activityChecks[row.activity_key] = true;
   }
 
+  const rawAwards = awardsRes.data || [];
+  const legacyExplorer = rawAwards.find(
+    (aw) => aw.award_code === 'first_steps' && aw.title !== 'IPS Explorer'
+  );
+  if (legacyExplorer) {
+    supabase
+      .from('earned_awards')
+      .upsert(
+        { student_id: studentId, award_code: 'first_steps', title: 'IPS Explorer' },
+        { onConflict: 'student_id,award_code' }
+      )
+      .catch(() => {});
+  }
+
   return {
     storageMode: 'supabase',
-    profile,
+    profile: normalizeProfile(profile),
     skillProgress,
     quizAttempts: quizzesRes.data || [],
     gameScores: gamesRes.data || [],
     studyNotes,
-    earnedAwards: awardsRes.data || [],
+    earnedAwards: normalizeAwardsList(rawAwards),
     activityChecks
   };
 }
@@ -712,9 +746,9 @@ export async function createCustomQuestion(payload) {
   const choices = Array.isArray(payload.choices)
     ? payload.choices.map((c) => String(c).trim()).filter(Boolean)
     : String(payload.choicesText || '')
-        .split(',')
-        .map((c) => c.trim())
-        .filter(Boolean);
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
 
   if (payload.questionType !== 'input' && choices.length > 0 && !choices.includes(answer)) {
     choices.unshift(answer);
@@ -754,9 +788,9 @@ export async function createCustomEnglishItem(payload) {
   const choices = Array.isArray(payload.choices)
     ? payload.choices
     : String(payload.choicesText || '')
-        .split(',')
-        .map((c) => c.trim())
-        .filter(Boolean);
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
 
   const row = {
     grade,
@@ -792,16 +826,16 @@ export async function createCustomStudioItem(payload) {
   const controls = Array.isArray(payload.controls)
     ? payload.controls
     : String(payload.controlsText || '')
-        .split(',')
-        .map((c) => c.trim())
-        .filter(Boolean);
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
 
   const choices = Array.isArray(payload.checkChoices)
     ? payload.checkChoices
     : String(payload.checkChoicesText || '')
-        .split(',')
-        .map((c) => c.trim())
-        .filter(Boolean);
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
 
   const row = {
     grade,
@@ -817,7 +851,7 @@ export async function createCustomStudioItem(payload) {
     check_question: String(payload.checkQuestion || `Quick check on ${title}`),
     check_choices_json: choices.length ? choices : ['Option A', 'Option B'],
     check_answer: String(payload.checkAnswer || (choices[0] || 'Option A')),
-    check_explanation: String(payload.checkExplanation || 'Verified by IPS Cambridge Studio.'),
+    check_explanation: String(payload.checkExplanation || 'Verified by IPS English Studio.'),
     media_url: payload.mediaUrl || null
   };
 
@@ -906,7 +940,7 @@ export async function deleteAdminItem({ kind, id }) {
   if (kind === 'resource') {
     const { data: existing } = await supabase.from('learning_resources').select('storage_path').eq('id', id).maybeSingle();
     if (existing?.storage_path) {
-      await supabase.storage.from(STORAGE_BUCKET).remove([existing.storage_path]).catch(() => {});
+      await supabase.storage.from(STORAGE_BUCKET).remove([existing.storage_path]).catch(() => { });
     }
     const { error } = await supabase.from('learning_resources').delete().eq('id', id);
     if (error) throw error;
