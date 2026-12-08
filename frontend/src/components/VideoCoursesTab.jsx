@@ -369,7 +369,7 @@ export function VideoCoursesTab({
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(curriculum?.uploadedResources || [])
               .filter((r) => r.target_tab === 'videos' || r.target_tab === 'worksheets')
-              .map((r, rIdx) => {
+              .map((r) => {
                 const mediaKind = resolveResourceMediaType(r);
                 const ytEmbed = mediaKind === 'youtube' ? getYouTubeEmbedUrl(r.file_url) : null;
                 return (
@@ -395,7 +395,6 @@ export function VideoCoursesTab({
                         controls
                         playsInline
                         preload="metadata"
-                        poster={buildUploadedVideoPoster(r.title, rIdx)}
                         src={r.file_url}
                         className="w-full aspect-video rounded-xl bg-black shadow-sm"
                       />
