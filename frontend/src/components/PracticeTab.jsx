@@ -53,6 +53,7 @@ export function PracticeTab({
   const canvasRef = useRef(null);
   const isDrawingRef = useRef(false);
   const lastPtRef = useRef(null);
+  const pointerUsedRef = useRef(false);
 
   useEffect(() => {
     if (!activeSkill?.id) return;
@@ -192,8 +193,12 @@ export function PracticeTab({
       : '#0d7377';
 
   const startDraw = (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    if (e.type.startsWith('touch') && typeof window !== 'undefined' && 'PointerEvent' in window) return;
+    if (e.pointerType === 'mouse' && e.button !== undefined && e.button !== 0) return;
+    if (e.type.startsWith('pointer')) {
+      pointerUsedRef.current = true;
+    } else if (e.type.startsWith('touch') && pointerUsedRef.current) {
+      return;
+    }
     const canvas = canvasRef.current;
     const pt = getCanvasPoint(e);
     if (!canvas || !pt) return;
@@ -221,7 +226,7 @@ export function PracticeTab({
   };
 
   const moveDraw = (e) => {
-    if (e.type.startsWith('touch') && typeof window !== 'undefined' && 'PointerEvent' in window) return;
+    if (e.type.startsWith('touch') && pointerUsedRef.current) return;
     if (!isDrawingRef.current || !canvasRef.current) return;
     const pt = getCanvasPoint(e);
     if (!pt) return;
@@ -452,6 +457,8 @@ export function PracticeTab({
                     </div>
                     <canvas
                       ref={canvasRef}
+                      role="img"
+                      aria-label="Letter and word tracing pad"
                       width={580}
                       height={150}
                       onPointerDown={startDraw}

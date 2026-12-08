@@ -200,7 +200,7 @@ export async function getStudentState(studentId = DEFAULT_STUDENT_ID) {
 
   const studyNotes = {};
   for (const row of notesRes.data || []) {
-    studyNotes[row.grade] = row.content;
+    studyNotes[row.grade] = String(row.content || '').replace(/\bcambridge\b/gi, 'IPS');
   }
 
   const activityChecks = {};
